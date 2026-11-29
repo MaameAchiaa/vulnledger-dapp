@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Merkle Root Test</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/merkletreejs@0.3.11/merkletree.min.js"></script>
+</head>
+<body>
+  <input type="file" id="fileInput" multiple />
+  <button onclick="compute()">Compute</button>
+  <div id="output"></div>
+
+  <script>
+    function hexToBytes(hex) {
+      const bytes = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < hex.length; i += 2) {
+        bytes[i/2] = parseInt(hex.substr(i, 2), 16);
+      }
+      return bytes;
+    }
+
+    async function compute() {
+      const files = document.getElementById('fileInput').files;
+      const outputDiv = document.getElementById('output');
+      outputDiv.innerHTML = '';
+
+      if (files.length === 0) {
+        outputDiv.textContent = 'Please select at least one file.';
+        return;
+      }
+
+      // 1. Compute SHA‑256 hash for each file (as hex string)
+      const leafHexes = [];
+      for (const file of files) {
+        const arrayBuffer = await file.arrayBuffer();
+        const wordArray = CryptoJS.lib.WordArray.create(arrayBuffer);
+        const hashHex = CryptoJS.SHA256(wordArray).toString();
+        leafHexes.push(hashHex);
+        outputDiv.innerHTML += `<p>${file.name}: ${hashHex}</p>`;
+      }
+
+      // 2. Build Merkle tree (only if more than one file; otherwise root = single hash)
+      let merkleRoot = '';
+      if (leafHexes.length > 1) {
+        // Convert hex strings to byte arrays for merkletreejs
+        const leaves = leafHexes.map(hex => hexToBytes(hex));
+
+        // Create tree with hashLeaves: false (we already have hashes)
+        const tree = new MerkleTree(leaves, CryptoJS.SHA256, {
+          hashLeaves: false,
+          sortPairs: true   // optional: makes tree deterministic
+        });
+
+        merkleRoot = tree.getRoot().toString('hex');
+      } else {
+        merkleRoot = leafHexes[0]; // single file: root is the file hash itself
+      }
+
+      outputDiv.innerHTML += `<p><strong>Merkle Root:</strong> ${merkleRoot}</p>`;
+    }
+  </script>
+</body>
+</html>
