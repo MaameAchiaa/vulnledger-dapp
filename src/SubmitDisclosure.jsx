@@ -26,16 +26,22 @@ export default function SubmitDisclosure({ account }) {
       // Convert the hex string hash to bytes32 format for Solidity
       const bytes32Hash = contentHash.padEnd(66, '0').slice(0, 66);
 
-      const tx = await contract.submitVulnerability(
+            const tx = await contract.submitVulnerability(
         title,
         description,
-        "High", // Severity (hardcoded for now)
+        "High", 
         bytes32Hash,
         ipfsHash
       );
       
       setStatus("4. Waiting for block confirmation...");
-      await tx.wait();
+      const receipt = await tx.wait();
+      
+      // Get the Vulnerability ID from the blockchain event
+      const event = receipt.logs.find(log => log.fragment && log.fragment.name === 'VulnerabilitySubmitted');
+      const newVulnId = event ? event.args.vulnId.toString() : "Unknown";
+      
+      setStatus(`✅ Disclosure recorded! Your Vulnerability ID is: ${newVulnId}`);
       
       setStatus("✅ Disclosure successfully recorded on blockchain!");
       setTitle('');

@@ -14,36 +14,28 @@ export const generateFileHash = async (file) => {
   });
 };
 
-// 2. Generate a Merkle Root from MULTIPLE hashes (Native Browser Code)
+// 2. Generate a Merkle Root from MULTIPLE hashes 
 export const generateMerkleRoot = (fileHashes) => {
   if (fileHashes.length === 0) return '';
   if (fileHashes.length === 1) return fileHashes[0];
 
-  // Remove the '0x' prefix for hashing
-  let currentLayer = fileHashes.map(hash => hash.replace('0x', ''));
+  // Sort leaves to ensure deterministic root
+  let currentLayer = fileHashes.map(hash => hash.replace('0x', '')).sort();
 
-  // Keep combining hashes until only one root remains
   while (currentLayer.length > 1) {
     const nextLayer = [];
-    
-    // If there is an odd number of hashes, duplicate the last one
     if (currentLayer.length % 2 !== 0) {
-      currentLayer.push(currentLayer[currentLayer.length - 1]);
+      currentLayer.push(currentLayer[currentLayer.length - 1]); // Duplicate last if odd
     }
-
-    // Combine pairs and hash them
     for (let i = 0; i < currentLayer.length; i += 2) {
       const left = currentLayer[i];
       const right = currentLayer[i + 1];
-      
-      // Hash(left + right)
-      const combinedHash = CryptoJS.SHA256(left + right).toString(CryptoJS.enc.Hex);
+      // Sort pairs before hashing
+      const combined = left < right ? left + right : right + left;
+      const combinedHash = CryptoJS.SHA256(combined).toString(CryptoJS.enc.Hex);
       nextLayer.push(combinedHash);
     }
-    
-    currentLayer = nextLayer; // Move up to the next level of the tree
+    currentLayer = nextLayer.sort(); 
   }
-
-  // Return the final single root
   return '0x' + currentLayer[0];
 };

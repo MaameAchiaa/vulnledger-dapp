@@ -1,6 +1,7 @@
 // ABI array 
 export const VULNLEDGER_ABI = [
-  {
+  
+	{
 		"inputs": [],
 		"stateMutability": "nonpayable",
 		"type": "constructor"
@@ -787,6 +788,7 @@ export const VULNLEDGER_ABI = [
 		"stateMutability": "view",
 		"type": "function"
 	}
+
 
 ];
 
