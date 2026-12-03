@@ -71,7 +71,7 @@ function App() {
 
       {account && role === 'Admin' && <AdminDashboard />}
       {account && role === 'Researcher' && <SubmitDisclosure account={account} />}
-      {account && role === 'Developer' && <SubmitPatch />}
+      {account && role === 'Developer' && <SubmitPatch account={account} />}
       {account && role === 'Verifier' && <VerifyPatch />}
       
       {account && role === 'None' && (

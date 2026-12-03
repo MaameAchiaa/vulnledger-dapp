@@ -117,7 +117,10 @@ export default function AdminDashboard() {
                     <div style={{ display: 'flex', gap: '5px' }}>
                       <select value={selectedDev} onChange={e => setSelectedDev(e.target.value)} style={{ padding: '5px' }}>
                         <option value="">-- Select Developer --</option>
-                        {developers.map((dev, idx) => (
+                        {developers
+                          // Hide the Admin's own wallet (which is 0xc43f...) from the list
+                          .filter(dev => dev.toLowerCase() !== "0xc43f2b37b87fc0e68358e663a696505d71c8fe59") 
+                          .map((dev, idx) => (
                           <option key={idx} value={dev}>{dev}</option>
                         ))}
                       </select>

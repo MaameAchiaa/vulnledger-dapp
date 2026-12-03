@@ -435,6 +435,11 @@ export const VULNLEDGER_ABI = [
 						"type": "address"
 					},
 					{
+						"internalType": "address",
+						"name": "assignedDeveloper",
+						"type": "address"
+					},
+					{
 						"internalType": "uint256",
 						"name": "createdAt",
 						"type": "uint256"
@@ -785,6 +790,11 @@ export const VULNLEDGER_ABI = [
 				"type": "address"
 			},
 			{
+				"internalType": "address",
+				"name": "assignedDeveloper",
+				"type": "address"
+			},
+			{
 				"internalType": "uint256",
 				"name": "createdAt",
 				"type": "uint256"
@@ -835,4 +845,4 @@ export const VULNLEDGER_ABI = [
 ];
 
 //Contract Address  
-export const CONTRACT_ADDRESS = "0xE009C9580966843052C963F5AbcE4b04f526690c";
+export const CONTRACT_ADDRESS = "0xa9d90F9c00c58C4689B5853e60Ba288858bc5aed";
