@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { getContract } from './web3Utils';
 import { generateMerkleRoot } from './cryptoUtils';
 import CryptoJS from 'crypto-js';
@@ -8,8 +8,8 @@ export default function VerifyPatch() {
   const [patchData, setPatchData] = useState(null);
   const [metadata, setMetadata] = useState([]);
   const [status, setStatus] = useState('');
+  const [pendingPatches, setPendingPatches] = useState([]);
 
-  // Helper to translate smart contract status numbers to text
   const getStatusText = (statusNum) => {
     if (statusNum === 0) return 'Indeterminate (Pending)';
     if (statusNum === 1) return 'Compliant ✅';
@@ -18,11 +18,46 @@ export default function VerifyPatch() {
     return 'Unknown';
   };
 
-    const fetchPatch = async () => {
+  // 1. Load all pending patches for the Verifier to see
+  const loadPendingPatches = async () => {
+    try {
+      const contract = await getContract();
+      const vulnCount = await contract.getVulnerabilityCount();
+      const pending = [];
+
+      for (let i = 1; i <= vulnCount; i++) {
+        const vuln = await contract.getVulnerability(i);
+        // Status 2 = Patched (Developer has submitted a patch)
+        if (Number(vuln.status) === 2) {
+          const patchIds = await contract.getPatchesForVulnerability(i);
+          for (let j = 0; j < patchIds.length; j++) {
+            const patch = await contract.getPatch(patchIds[j]);
+            // If the patch is Indeterminate (0), it needs verification
+            if (Number(patch.status) === 0) {
+              pending.push({ 
+                patchId: Number(patch.id), 
+                vulnId: Number(vuln.id), 
+                title: vuln.title 
+              });
+            }
+          }
+        }
+      }
+      setPendingPatches(pending);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  useEffect(() => {
+    loadPendingPatches();
+  }, [status]); // Reload list when a status changes (after verifying)
+
+  const fetchPatch = async (idToFetch = patchId) => {
     try {
       setStatus("Fetching data from blockchain...");
       const contract = await getContract();
-      const data = await contract.getPatch(patchId);
+      const data = await contract.getPatch(idToFetch);
       
       setStatus("Fetching metadata from IPFS...");
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
@@ -30,25 +65,27 @@ export default function VerifyPatch() {
       
       let metaJson = [];
       try {
-        // Try to parse it as JSON metadata
         metaJson = JSON.parse(textData);
         if (!Array.isArray(metaJson)) throw new Error("Not an array");
       } catch (e) {
-        // If it fails, it's an old patch format. Let's fake the metadata array.
         metaJson = [{ filename: "Original Raw File (Old Format)", hash: data.merkleRoot, cid: data.ipfsHash }];
       }
       
       setMetadata(metaJson);
-
       setPatchData({
         merkleRoot: data.merkleRoot,
         ipfsHash: data.ipfsHash,
-        status: Number(data.status) // 0, 1, 2, or 3
+        status: Number(data.status)
       });
       setStatus("Data fetched.");
     } catch (error) {
       setStatus("❌ Error: " + error.message);
     }
+  };
+
+  const handleSelectPending = (id) => {
+    setPatchId(id.toString());
+    fetchPatch(id); // Automatically fetch when selected
   };
 
   const verifyFile = async (fileObj) => {
@@ -89,7 +126,8 @@ export default function VerifyPatch() {
       const tx = await contract.verifyPatch(patchId, attestationStatus, "v1.0");
       await tx.wait();
       setStatus("✅ Attestation recorded!");
-      fetchPatch(); // Refresh status
+      setPatchData(null); // Clear the form
+      setPatchId('');
     } catch (error) {
       setStatus("❌ Error: " + (error.reason || error.message));
     }
@@ -98,42 +136,72 @@ export default function VerifyPatch() {
   return (
     <div style={{ border: '1px solid #0f3460', padding: '20px', marginTop: '20px', backgroundColor: '#16213e' }}>
       <h2>Verify Patch (Verifier)</h2>
-      <input type="number" placeholder="Patch ID" value={patchId} onChange={e => setPatchId(e.target.value)} />
-      <button onClick={fetchPatch} style={{ marginLeft: '10px' }}>Fetch Patch Data</button>
 
-      {patchData && (
-        <div style={{ marginTop: '15px', background: '#1a1a2e', padding: '15px', borderRadius: '8px', border: '1px solid #0f3460' }}>
-          <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
-          
-          {/* SHOWS THE STATUS HERE */}
-          <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? 'red' : '#4ade80' }}>{getStatusText(patchData.status)}</span></p>
+      {/* PENDING PATCHES TABLE */}
+      <div style={{ marginBottom: '20px', background: '#1a1a2e', padding: '15px', borderRadius: '8px' }}>
+        <h3>Patches Pending Attestation</h3>
+        {pendingPatches.length === 0 ? <p>No patches pending verification.</p> : (
+          <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #0f3460' }}>
+                <th>Patch ID</th><th>Vulnerability</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingPatches.map(p => (
+                <tr key={p.patchId} style={{ borderBottom: '1px solid #0f3460' }}>
+                  <td>{p.patchId}</td>
+                  <td>#{p.vulnId} - {p.title}</td>
+                  <td>
+                    <button onClick={() => handleSelectPending(p.patchId)} style={{ backgroundColor: '#eab308', color: 'black', padding: '5px 10px' }}>
+                      Review
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
-          <h4>Select a file to verify:</h4>
-          <ul>
-            {metadata.map((file, index) => (
-              <li key={index} style={{ marginBottom: '10px' }}>
-                {file.filename} 
-                <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: 'black' }}>Verify</button>
-              </li>
-            ))}
-          </ul>
-          
-          {/* DISABLE BUTTONS IF ALREADY ATTESTED */}
-          {patchData.status === 0 ? (
-            <div style={{ marginTop: '15px', borderTop: '1px solid #0f3460', paddingTop: '15px', display: 'flex', gap: '10px' }}>
-              <button onClick={() => attest(1)} style={{ backgroundColor: 'green', color: 'white' }}>Mark Compliant</button>
-              <button onClick={() => attest(2)} style={{ backgroundColor: 'red', color: 'white' }}>Mark Non-Compliant</button>
-              <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: 'black' }}>Mark Indeterminate</button>
-            </div>
-          ) : (
-            <p style={{ marginTop: '15px', color: '#a0aec0' }}>
-               {patchData.status === 3 
-                 ? "This patch has been revoked by the Admin." 
-                 : "This patch has already been attested."}
-</p>
-          )}
+      {/* VERIFICATION DETAILS */}
+      <div style={{ borderTop: '2px solid #0f3460', paddingTop: '20px' }}>
+        <h3>Review Patch #{patchId}</h3>
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
+          <input type="number" placeholder="Or enter Patch ID manually" value={patchId} onChange={e => setPatchId(e.target.value)} />
+          <button onClick={() => fetchPatch()}>Fetch Patch Data</button>
         </div>
-      )}
+
+        {patchData && (
+          <div style={{ background: '#1a1a2e', padding: '15px', borderRadius: '8px', border: '1px solid #0f3460' }}>
+            <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
+            <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? 'red' : '#4ade80' }}>{getStatusText(patchData.status)}</span></p>
+
+            <h4>Select a file to verify:</h4>
+            <ul>
+              {metadata.map((file, index) => (
+                <li key={index} style={{ marginBottom: '10px' }}>
+                  {file.filename} 
+                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: 'black' }}>Verify</button>
+                </li>
+              ))}
+            </ul>
+            
+            {patchData.status === 0 ? (
+              <div style={{ marginTop: '15px', borderTop: '1px solid #0f3460', paddingTop: '15px', display: 'flex', gap: '10px' }}>
+                <button onClick={() => attest(1)} style={{ backgroundColor: 'green', color: 'white' }}>Mark Compliant</button>
+                <button onClick={() => attest(2)} style={{ backgroundColor: '#991b1b', color: 'white' }}>Mark Non-Compliant</button>
+                <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: 'black' }}>Mark Indeterminate</button>
+              </div>
+            ) : (
+              <p style={{ marginTop: '15px', color: '#a0aec0' }}>
+                {patchData.status === 3 ? "This patch has been revoked by the Admin." : "This patch has already been attested."}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
     </div>
   );
