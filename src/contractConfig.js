@@ -1,6 +1,5 @@
 // ABI array 
 export const VULNLEDGER_ABI = [
-  
 	{
 		"inputs": [],
 		"stateMutability": "nonpayable",
@@ -280,6 +279,38 @@ export const VULNLEDGER_ABI = [
 		"inputs": [
 			{
 				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"name": "developersList",
+		"outputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "getDevelopers",
+		"outputs": [
+			{
+				"internalType": "address[]",
+				"name": "",
+				"type": "address[]"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
 				"name": "_patchId",
 				"type": "uint256"
 			}
@@ -427,6 +458,19 @@ export const VULNLEDGER_ABI = [
 				"internalType": "struct VulnLedger.Vulnerability",
 				"name": "",
 				"type": "tuple"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "getVulnerabilityCount",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
 			}
 		],
 		"stateMutability": "view",
@@ -788,9 +832,7 @@ export const VULNLEDGER_ABI = [
 		"stateMutability": "view",
 		"type": "function"
 	}
-
-
 ];
 
 //Contract Address  
-export const CONTRACT_ADDRESS = "0x3e21087248fd5814Db1B2eb8e7b1b34102c65755";
+export const CONTRACT_ADDRESS = "0xE009C9580966843052C963F5AbcE4b04f526690c";

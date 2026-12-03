@@ -18,7 +18,7 @@ export default function VerifyPatch() {
     return 'Unknown';
   };
 
-  const fetchPatch = async () => {
+    const fetchPatch = async () => {
     try {
       setStatus("Fetching data from blockchain...");
       const contract = await getContract();
@@ -26,7 +26,18 @@ export default function VerifyPatch() {
       
       setStatus("Fetching metadata from IPFS...");
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
-      const metaJson = await response.json();
+      const textData = await response.text();
+      
+      let metaJson = [];
+      try {
+        // Try to parse it as JSON metadata
+        metaJson = JSON.parse(textData);
+        if (!Array.isArray(metaJson)) throw new Error("Not an array");
+      } catch (e) {
+        // If it fails, it's an old patch format. Let's fake the metadata array.
+        metaJson = [{ filename: "Original Raw File (Old Format)", hash: data.merkleRoot, cid: data.ipfsHash }];
+      }
+      
       setMetadata(metaJson);
 
       setPatchData({
@@ -115,7 +126,11 @@ export default function VerifyPatch() {
               <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: 'black' }}>Mark Indeterminate</button>
             </div>
           ) : (
-            <p style={{ marginTop: '15px', color: '#a0aec0' }}>This patch has already been attested. No further action needed.</p>
+            <p style={{ marginTop: '15px', color: '#a0aec0' }}>
+               {patchData.status === 3 
+                 ? "This patch has been revoked by the Admin." 
+                 : "This patch has already been attested."}
+</p>
           )}
         </div>
       )}
