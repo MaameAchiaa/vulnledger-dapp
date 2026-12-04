@@ -9,6 +9,7 @@ export default function VerifyPatch() {
   const [metadata, setMetadata] = useState([]);
   const [status, setStatus] = useState('');
   const [pendingPatches, setPendingPatches] = useState([]);
+  const [vulnData, setVulnData] = useState(null);
 
   const getStatusText = (statusNum) => {
     if (statusNum === 0) return 'Indeterminate (Pending)';
@@ -62,6 +63,13 @@ export default function VerifyPatch() {
       setStatus("Fetching metadata from IPFS...");
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
       const textData = await response.text();
+      // Fetch the original vulnerability associated with this patch
+      const vuln = await contract.getVulnerability(data.vulnerabilityId);
+      setVulnData({
+        title: vuln.title,
+        description: vuln.description,
+        ipfsHash: vuln.ipfsHash
+      });
       
       let metaJson = [];
       try {
@@ -179,9 +187,19 @@ export default function VerifyPatch() {
 
             <h4>Select a file to verify:</h4>
             <ul>
-              {metadata.map((file, index) => (
+                {metadata.map((file, index) => (
                 <li key={index} style={{ marginBottom: '10px' }}>
                   {file.filename} 
+                  {/* ADD THIS LINK */}
+                  <a 
+                    href={`https://gateway.pinata.cloud/ipfs/${file.cid}`} 
+                    target="_blank" 
+                    rel="noreferrer"
+                    style={{ marginLeft: '10px', color: '#4ade80', textDecoration: 'underline' }}
+                  >
+                    (Open File)
+                  </a>
+                  
                   <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: 'black' }}>Verify</button>
                 </li>
               ))}
