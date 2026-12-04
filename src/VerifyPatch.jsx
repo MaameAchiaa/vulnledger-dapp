@@ -182,6 +182,19 @@ export default function VerifyPatch() {
 
         {patchData && (
           <div style={{ background: '#1a1a2e', padding: '15px', borderRadius: '8px', border: '1px solid #0f3460' }}>
+          <div style={{ marginBottom: '15px', padding: '10px', background: '#0f3460', borderRadius: '5px' }}>
+            <h4 style={{ margin: '0 0 10px 0', color: '#fbbf24' }}>Original Vulnerability Report</h4>
+            <p><strong>Title:</strong> {vulnData.title}</p>
+            <p><strong>Description:</strong> {vulnData.description}</p>
+            <a 
+              href={`https://gateway.pinata.cloud/ipfs/${vulnData.ipfsHash}`} 
+              target="_blank" 
+              rel="noreferrer"
+              style={{ color: '#4ade80', textDecoration: 'underline' }}
+            >
+              (Open Original Report File)
+            </a>
+          </div>
             <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
             <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? 'red' : '#4ade80' }}>{getStatusText(patchData.status)}</span></p>
 
