@@ -4,7 +4,9 @@ import SubmitDisclosure from './SubmitDisclosure';
 import SubmitPatch from './SubmitPatch';
 import VerifyPatch from './VerifyPatch';
 import AdminDashboard from './AdminDashboard';
+import TrackDisclosure from './TrackDisclosure';
 import './App.css';
+
 
 function App() {
   const [account, setAccount] = useState('');
@@ -70,7 +72,12 @@ function App() {
       </div>
 
       {account && role === 'Admin' && <AdminDashboard />}
-      {account && role === 'Researcher' && <SubmitDisclosure account={account} />}
+      {account && role === 'Researcher' && (
+        <>
+          <SubmitDisclosure account={account} />
+          <TrackDisclosure account={account} />
+        </>
+      )}
       {account && role === 'Developer' && <SubmitPatch account={account} />}
       {account && role === 'Verifier' && <VerifyPatch />}
       
