@@ -176,7 +176,7 @@ export default function AdminDashboard() {
         />
         <button 
           onClick={revokeAttestation} 
-          style={{ backgroundColor: '#be123c', padding: '8px 16px', marginTop: 0, fontSize: '14px' }} // Forced small size
+          style={{ backgroundColor: '#be123c', padding: '8px 16px', marginTop: 0, fontSize: '14px' }} 
         >
           Revoke Attestation
         </button>
