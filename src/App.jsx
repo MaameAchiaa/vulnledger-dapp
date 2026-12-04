@@ -7,7 +7,6 @@ import AdminDashboard from './AdminDashboard';
 import TrackDisclosure from './TrackDisclosure';
 import './App.css';
 
-
 function App() {
   const [account, setAccount] = useState('');
   const [role, setRole] = useState('None');
@@ -56,16 +55,15 @@ function App() {
   };
 
   return (
-    <div style={{ padding: '40px', fontFamily: 'sans-serif', maxWidth: '800px', margin: '0 auto' }}>
-      <h1>VulnLedger DApp</h1>
+    <div className="app-container">
+      <h1 style={{ textAlign: 'center', marginBottom: '30px', color: '#818cf8' }}>VulnLedger DApp</h1>
       
-      {/* FIXED: Changed background to dark blue */}
-      <div style={{ padding: '20px', backgroundColor: '#16213e', border: '1px solid #0f3460', borderRadius: '8px', marginBottom: '20px' }}>
+      <div className="wallet-box">
         {!account ? (
-          <button onClick={handleConnect} style={{ padding: '10px' }}>Connect MetaMask</button>
+          <button className="connect-btn" onClick={handleConnect}>Connect MetaMask</button>
         ) : (
           <div>
-            <p style={{ color: '#4ade80', fontWeight: 'bold' }}>✅ Connected: {account}</p>
+            <p style={{ color: '#34d399', fontWeight: 'bold' }}>✅ Connected: {account}</p>
             <p style={{ color: '#fbbf24', fontWeight: 'bold' }}><strong>Detected Role:</strong> {role}</p>
           </div>
         )}
@@ -82,7 +80,7 @@ function App() {
       {account && role === 'Verifier' && <VerifyPatch />}
       
       {account && role === 'None' && (
-        <p style={{ color: 'red', fontWeight: 'bold' }}>⚠️ No role assigned.</p>
+        <p style={{ color: '#ef4444', fontWeight: 'bold', textAlign: 'center' }}>⚠️ No role assigned.</p>
       )}
     </div>
   );

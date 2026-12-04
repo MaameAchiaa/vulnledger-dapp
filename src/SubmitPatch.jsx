@@ -9,7 +9,6 @@ export default function SubmitPatch({ account }) {
   const [status, setStatus] = useState('');
   const [myAssignedVulns, setMyAssignedVulns] = useState([]);
 
-  // Fetch assigned vulnerabilities for this specific developer
   const loadMyVulns = async () => {
     try {
       const contract = await getContract();
@@ -18,7 +17,6 @@ export default function SubmitPatch({ account }) {
       
       for (let i = 1; i <= count; i++) {
         const v = await contract.getVulnerability(i);
-        // Show it if it's assigned to ME and status is Assigned (1) or Patched (2)
         if (v.assignedDeveloper.toLowerCase() === account.toLowerCase() && (Number(v.status) === 1 || Number(v.status) === 2)) {
           assigned.push({ id: Number(v.id), title: v.title, status: Number(v.status) });
         }
@@ -31,7 +29,7 @@ export default function SubmitPatch({ account }) {
 
   useEffect(() => {
     if (account) loadMyVulns();
-  }, [account, status]); // Reload when status changes (after submitting)
+  }, [account, status]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,18 +68,17 @@ export default function SubmitPatch({ account }) {
   };
 
   return (
-    <div style={{ border: '1px solid #0f3460', padding: '20px', marginTop: '20px', backgroundColor: '#16213e' }}>
+    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b', borderRadius: '12px' }}>
       <h2>Submit Patch (Developer)</h2>
 
-      {/* SHOW ASSIGNED VULNERABILITIES */}
-      <div style={{ marginBottom: '20px', background: '#1a1a2e', padding: '15px', borderRadius: '8px' }}>
-        <h3>Your Assigned Vulnerabilities</h3>
-        {myAssignedVulns.length === 0 ? <p>You have no assigned vulnerabilities.</p> : (
+      <div style={{ marginBottom: '20px', background: '#0f172a', padding: '15px', borderRadius: '8px', border: '1px solid #334155' }}>
+        <h3 style={{ color: '#94a3b8' }}>Your Assigned Vulnerabilities</h3>
+        {myAssignedVulns.length === 0 ? <p style={{ color: '#94a3b8' }}>You have no assigned vulnerabilities.</p> : (
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {myAssignedVulns.map(v => (
-              <li key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#16213e', padding: '10px', marginBottom: '5px', border: '1px solid #0f3460' }}>
+              <li key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1e293b', padding: '10px', marginBottom: '8px', border: '1px solid #334155', borderRadius: '8px' }}>
                 <span><strong>ID {v.id}:</strong> {v.title} {v.status === 2 && "(Already Patched)"}</span>
-                <button onClick={() => setVulnId(v.id.toString())} style={{ backgroundColor: '#eab308', color: 'black', padding: '5px 10px' }}>
+                <button onClick={() => setVulnId(v.id.toString())} style={{ backgroundColor: '#fbbf24', color: '#0f172a', padding: '5px 10px' }}>
                   Select to Patch
                 </button>
               </li>
@@ -93,7 +90,7 @@ export default function SubmitPatch({ account }) {
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <input type="number" placeholder="Vulnerability ID" value={vulnId} onChange={e => setVulnId(e.target.value)} required />
         <input type="file" multiple onChange={e => setFiles(e.target.files)} required />
-        <button type="submit" style={{ padding: '10px', backgroundColor: '#007bff', color: 'white' }}>Submit Patch</button>
+        <button type="submit" style={{ padding: '12px', backgroundColor: '#6366f1', color: 'white' }}>Submit Patch</button>
       </form>
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
     </div>

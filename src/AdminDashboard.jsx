@@ -96,7 +96,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div style={{ border: '1px solid #0f3460', padding: '20px', marginTop: '20px', backgroundColor: '#16213e' }}>
+    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b' }}>
       <h2>Admin Dashboard</h2>
       
       {/* TABLE OF OPEN VULNERABILITIES */}
@@ -104,13 +104,13 @@ export default function AdminDashboard() {
       {openVulns.length === 0 ? <p>No open vulnerabilities.</p> : (
         <table style={{ width: '100%', textAlign: 'left', marginBottom: '20px', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #0f3460' }}>
+            <tr style={{ borderBottom: '1px solid #334155' }}>
               <th>ID</th><th>Title</th><th>Severity</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
             {openVulns.map(v => (
-              <tr key={v.id} style={{ borderBottom: '1px solid #1a1a2e' }}>
+              <tr key={v.id} style={{ borderBottom: '1px solid #0f172a' }}>
                 <td>{v.id}</td><td>{v.title}</td><td>{v.severity}</td>
                 <td>
                   {assigningVulnId === v.id ? (
@@ -137,7 +137,7 @@ export default function AdminDashboard() {
         </table>
       )}
 
-      <hr style={{ margin: '20px 0', borderColor: '#0f3460' }} />
+      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
 
       {/* ROLE MANAGEMENT */}
       <h3>Manage Wallet Roles</h3>
@@ -162,7 +162,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <hr style={{ margin: '20px 0', borderColor: '#0f3460' }} />
+      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
 
       {/* REVOKE ATTESTATION */}
       <h3>Revoke Patch Attestation</h3>

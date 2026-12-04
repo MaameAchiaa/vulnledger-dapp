@@ -142,22 +142,22 @@ export default function VerifyPatch() {
   };
 
   return (
-    <div style={{ border: '1px solid #0f3460', padding: '20px', marginTop: '20px', backgroundColor: '#16213e' }}>
+    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b' }}>
       <h2>Verify Patch (Verifier)</h2>
 
       {/* PENDING PATCHES TABLE */}
-      <div style={{ marginBottom: '20px', background: '#1a1a2e', padding: '15px', borderRadius: '8px' }}>
+      <div style={{ marginBottom: '20px', background: '#0f172a', padding: '15px', borderRadius: '8px' }}>
         <h3>Patches Pending Attestation</h3>
         {pendingPatches.length === 0 ? <p>No patches pending verification.</p> : (
           <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #0f3460' }}>
+              <tr style={{ borderBottom: '1px solid #334155' }}>
                 <th>Patch ID</th><th>Vulnerability</th><th>Action</th>
               </tr>
             </thead>
             <tbody>
               {pendingPatches.map(p => (
-                <tr key={p.patchId} style={{ borderBottom: '1px solid #0f3460' }}>
+                <tr key={p.patchId} style={{ borderBottom: '1px solid #334155' }}>
                   <td>{p.patchId}</td>
                   <td>#{p.vulnId} - {p.title}</td>
                   <td>
@@ -173,7 +173,7 @@ export default function VerifyPatch() {
       </div>
 
       {/* VERIFICATION DETAILS */}
-      <div style={{ borderTop: '2px solid #0f3460', paddingTop: '20px' }}>
+      <div style={{ borderTop: '2px solid #334155', paddingTop: '20px' }}>
         <h3>Review Patch #{patchId}</h3>
         <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
           <input type="number" placeholder="Or enter Patch ID manually" value={patchId} onChange={e => setPatchId(e.target.value)} />
@@ -181,8 +181,8 @@ export default function VerifyPatch() {
         </div>
 
         {patchData && (
-          <div style={{ background: '#1a1a2e', padding: '15px', borderRadius: '8px', border: '1px solid #0f3460' }}>
-          <div style={{ marginBottom: '15px', padding: '10px', background: '#0f3460', borderRadius: '5px' }}>
+          <div style={{ background: '#0f172a', padding: '15px', borderRadius: '8px', border: '1px solid #334155' }}>
+          <div style={{ marginBottom: '15px', padding: '10px', background: '#0f172a', borderRadius: '5px' }}>
             <h4 style={{ margin: '0 0 10px 0', color: '#fbbf24' }}>Original Vulnerability Report</h4>
             <p><strong>Title:</strong> {vulnData.title}</p>
             <p><strong>Description:</strong> {vulnData.description}</p>
@@ -219,7 +219,7 @@ export default function VerifyPatch() {
             </ul>
             
             {patchData.status === 0 ? (
-              <div style={{ marginTop: '15px', borderTop: '1px solid #0f3460', paddingTop: '15px', display: 'flex', gap: '10px' }}>
+              <div style={{ marginTop: '15px', borderTop: '1px solid #334155', paddingTop: '15px', display: 'flex', gap: '10px' }}>
                 <button onClick={() => attest(1)} style={{ backgroundColor: 'green', color: 'white' }}>Mark Compliant</button>
                 <button onClick={() => attest(2)} style={{ backgroundColor: '#991b1b', color: 'white' }}>Mark Non-Compliant</button>
                 <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: 'black' }}>Mark Indeterminate</button>

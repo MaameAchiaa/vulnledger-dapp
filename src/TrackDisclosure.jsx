@@ -13,7 +13,6 @@ export default function TrackDisclosure({ account }) {
       for (let i = 1; i <= count; i++) {
         const v = await contract.getVulnerability(i);
         if (v.researcher.toLowerCase() === account.toLowerCase()) {
-          // Translate status numbers to text
           const statuses = ["Open", "Assigned to Developer", "Patch Submitted", "Verified ✅", "Closed/Revoked", "Disputed ❌"];
           list.push({
             id: Number(v.id),
@@ -33,21 +32,21 @@ export default function TrackDisclosure({ account }) {
   }, [account]);
 
   return (
-    <div style={{ border: '1px solid #0f3460', padding: '20px', marginTop: '20px', backgroundColor: '#16213e' }}>
+    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b', borderRadius: '12px' }}>
       <h2>My Disclosures (Researcher)</h2>
-      {myReports.length === 0 ? <p>You haven't submitted any vulnerabilities yet.</p> : (
+      {myReports.length === 0 ? <p style={{ color: '#94a3b8' }}>You haven't submitted any vulnerabilities yet.</p> : (
         <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #0f3460' }}>
-              <th>ID</th><th>Title</th><th>Current Status</th>
+            <tr style={{ borderBottom: '1px solid #334155', color: '#94a3b8' }}>
+              <th style={{ paddingBottom: '10px' }}>ID</th><th style={{ paddingBottom: '10px' }}>Title</th><th style={{ paddingBottom: '10px' }}>Current Status</th>
             </tr>
           </thead>
           <tbody>
             {myReports.map(r => (
-              <tr key={r.id} style={{ borderBottom: '1px solid #1a1a2e' }}>
-                <td>{r.id}</td>
-                <td>{r.title}</td>
-                <td style={{ color: r.status.includes('✅') ? '#4ade80' : '#fbbf24', fontWeight: 'bold' }}>
+              <tr key={r.id} style={{ borderBottom: '1px solid #0f172a' }}>
+                <td style={{ padding: '10px 0' }}>{r.id}</td>
+                <td style={{ padding: '10px 0' }}>{r.title}</td>
+                <td style={{ padding: '10px 0', color: r.status.includes('✅') ? '#34d399' : '#fbbf24', fontWeight: 'bold' }}>
                   {r.status}
                 </td>
               </tr>
