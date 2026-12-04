@@ -90,7 +90,22 @@ export default function SubmitPatch({ account }) {
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <input type="number" placeholder="Vulnerability ID" value={vulnId} onChange={e => setVulnId(e.target.value)} required />
         <input type="file" multiple onChange={e => setFiles(e.target.files)} required />
-        <button type="submit" style={{ padding: '12px', backgroundColor: '#6366f1', color: 'white' }}>Submit Patch</button>
+        <button 
+          type="submit" 
+          style={{ 
+            padding: '10px 30px', 
+            backgroundColor: '#6366f1', 
+            color: 'white', 
+            margin: '15px auto 0 auto', 
+            display: 'block',
+            borderRadius: '8px',
+            border: 'none',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          Submit Patch
+        </button>
       </form>
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
     </div>

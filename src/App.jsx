@@ -56,7 +56,7 @@ function App() {
 
   return (
     <div className="app-container">
-      <h1 style={{ textAlign: 'center', marginBottom: '30px', color: '#818cf8' }}>VulnLedger DApp</h1>
+      <h1 style={{ textAlign: 'center', marginBottom: '30px', color: '#3b82f6' }}>VulnLedger DApp</h1>
       
       <div className="wallet-box">
         {!account ? (

@@ -155,10 +155,10 @@ export default function AdminDashboard() {
       <div>
         <strong>Revoke Hacked Wallet:</strong>
         <div style={{ display: 'flex', gap: '10px', marginTop: '5px' }}>
-          {/* Changed to a darker, less bright red */}
-          <button onClick={() => revokeWalletRole('Researcher')} style={{ backgroundColor: '#991b1b' }}>Revoke Researcher</button>
-          <button onClick={() => revokeWalletRole('Developer')} style={{ backgroundColor: '#991b1b' }}>Revoke Developer</button>
-          <button onClick={() => revokeWalletRole('Verifier')} style={{ backgroundColor: '#991b1b' }}>Revoke Verifier</button>
+         
+          <button onClick={() => revokeWalletRole('Researcher')} style={{ backgroundColor: '#be123c' }}>Revoke Researcher</button>
+          <button onClick={() => revokeWalletRole('Developer')} style={{ backgroundColor: '#be123c' }}>Revoke Developer</button>
+          <button onClick={() => revokeWalletRole('Verifier')} style={{ backgroundColor: '#be123c' }}>Revoke Verifier</button>
         </div>
       </div>
 
@@ -166,10 +166,20 @@ export default function AdminDashboard() {
 
       {/* REVOKE ATTESTATION */}
       <h3>Revoke Patch Attestation</h3>
-      <div style={{ display: 'flex', gap: '10px' }}>
-        <input type="number" placeholder="Patch ID" value={patchId} onChange={e => setPatchId(e.target.value)} style={{ width: '150px' }} />
-        {/* Changed to a darker, less bright red */}
-        <button onClick={revokeAttestation} style={{ backgroundColor: '#991b1b' }}>Revoke Attestation</button>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <input 
+          type="number" 
+          placeholder="Patch ID" 
+          value={patchId} 
+          onChange={e => setPatchId(e.target.value)} 
+          style={{ width: '150px', margin: 0 }} // Removed default margin
+        />
+        <button 
+          onClick={revokeAttestation} 
+          style={{ backgroundColor: '#be123c', padding: '8px 16px', marginTop: 0, fontSize: '14px' }} // Forced small size
+        >
+          Revoke Attestation
+        </button>
       </div>
       
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}

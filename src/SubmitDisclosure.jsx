@@ -63,7 +63,22 @@ export default function SubmitDisclosure({ account }) {
         <input type="text" placeholder="Vulnerability Title" value={title} onChange={e => setTitle(e.target.value)} required />
         <textarea placeholder="Description" value={description} onChange={e => setDescription(e.target.value)} required />
         <input type="file" onChange={e => setFile(e.target.files[0])} required />
-        <button type="submit" style={{ padding: '10px', backgroundColor: 'green', color: 'white' }}>Submit Disclosure</button>
+        <button 
+          type="submit" 
+          style={{ 
+            padding: '10px 30px', 
+            backgroundColor: '#10b981', 
+            color: 'white', 
+            margin: '15px auto 0 auto', 
+            display: 'block',
+            borderRadius: '8px',
+            border: 'none',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          Submit Disclosure
+        </button>
       </form>
 
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold' }}>{status}</p>}
