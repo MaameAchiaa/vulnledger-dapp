@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { generateFileHash, generateMerkleRoot,generateMerkleProof } from './cryptoUtils';
+import { generateFileHash, generateMerkleRoot, generateMerkleProof, encryptBytes, encryptJson } from './cryptoUtils';
 import { uploadToIPFS } from './ipfsUtils';
 import { getContract } from './web3Utils';
 
 export default function SubmitPatch({ account }) {
   const [vulnId, setVulnId] = useState('');
   const [files, setFiles] = useState([]);
+  const [passphrase, setPassphrase] = useState('');
   const [status, setStatus] = useState('');
   const [myAssignedVulns, setMyAssignedVulns] = useState([]);
 
@@ -14,7 +15,6 @@ export default function SubmitPatch({ account }) {
       const contract = await getContract();
       const count = await contract.getVulnerabilityCount();
       const assigned = [];
-
       for (let i = 1; i <= count; i++) {
         const v = await contract.getVulnerability(i);
         if (v.assignedDeveloper.toLowerCase() === account.toLowerCase() && (Number(v.status) === 1 || Number(v.status) === 2)) {
@@ -23,7 +23,7 @@ export default function SubmitPatch({ account }) {
       }
       setMyAssignedVulns(assigned);
     } catch (error) {
-      console.error("Error loading assigned vulns:", error);
+      console.error('Error loading assigned vulns:', error);
     }
   };
 
@@ -33,43 +33,42 @@ export default function SubmitPatch({ account }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (files.length === 0) return alert("Select at least one file");
+    if (files.length === 0) return alert('Select at least one file');
+    if (!passphrase) return alert('Enter the case passphrase (shared out-of-band with the verifier)');
 
     try {
-      setStatus("1. Hashing files...");
+      setStatus('1. Hashing plaintext evidence files...');
       const hashes = await Promise.all(Array.from(files).map(f => generateFileHash(f)));
       const merkleRoot = generateMerkleRoot(hashes);
 
-      setStatus("2. Uploading files to IPFS...");
+      setStatus('2. Encrypting files (AES-256-GCM) and uploading to IPFS...');
       const metadata = [];
       for (let i = 0; i < files.length; i++) {
-        const cid = await uploadToIPFS(files[i]);
+        const buf = await files[i].arrayBuffer();
+        const encBytes = await encryptBytes(buf, passphrase);
+        const encFile = new File([encBytes], `${files[i].name}.enc`);
+        const cid = await uploadToIPFS(encFile);
         const merkleProof = generateMerkleProof(hashes, hashes[i]);
-        metadata.push({
-          filename: files[i].name,
-          hash: hashes[i],
-          cid: cid,
-          merkleProof: merkleProof
-      });
-    }
+        metadata.push({ filename: files[i].name, hash: hashes[i], cid, merkleProof });
+      }
 
-      setStatus("3. Uploading Metadata JSON to IPFS...");
-      const metadataBlob = new Blob([JSON.stringify(metadata)], { type: 'application/json' });
-      const metadataFile = new File([metadataBlob], "metadata.json");
-      const metadataCid = await uploadToIPFS(metadataFile);
+      setStatus('3. Encrypting metadata JSON and uploading to IPFS...');
+      const encMetaBytes = await encryptJson(metadata, passphrase);
+      const encMetaFile = new File([encMetaBytes], 'patch-metadata.json.enc');
+      const metadataCid = await uploadToIPFS(encMetaFile);
 
-      setStatus("4. Sending to Blockchain (Confirm in MetaMask)...");
+      setStatus('4. Sending Merkle root + metadata CID to blockchain (confirm in MetaMask)...');
       const contract = await getContract();
-
       const tx = await contract.submitPatch(vulnId, merkleRoot, metadataCid);
       await tx.wait();
 
-      setStatus("✅ Patch submitted successfully!");
+      setStatus('✅ Encrypted patch submitted successfully!');
       setVulnId('');
       setFiles([]);
+      setPassphrase('');
     } catch (error) {
       console.error(error);
-      setStatus("❌ Error: " + (error.reason || error.message));
+      setStatus('❌ Error: ' + (error.reason || error.message));
     }
   };
 
@@ -83,7 +82,7 @@ export default function SubmitPatch({ account }) {
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {myAssignedVulns.map(v => (
               <li key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '10px', marginBottom: '8px', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                <span><strong>ID {v.id}:</strong> {v.title} {v.status === 2 && "(Already Patched)"}</span>
+                <span><strong>ID {v.id}:</strong> {v.title} {v.status === 2 && '(Already Patched)'}</span>
                 <button onClick={() => setVulnId(v.id.toString())} style={{ backgroundColor: '#f59e0b', color: '#0f172a', border: 'none', padding: '5px 10px' }}>
                   Select to Patch
                 </button>
@@ -96,6 +95,13 @@ export default function SubmitPatch({ account }) {
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <input type="number" placeholder="Vulnerability ID" value={vulnId} onChange={e => setVulnId(e.target.value)} required />
         <input type="file" multiple onChange={e => setFiles(e.target.files)} required />
+        <input
+          type="password"
+          placeholder="Case passphrase (shared out-of-band with verifier)"
+          value={passphrase}
+          onChange={e => setPassphrase(e.target.value)}
+          required
+        />
         <button
           type="submit"
           style={{

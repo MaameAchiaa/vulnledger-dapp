@@ -38,7 +38,7 @@ body {
   background-color: #4338ca;
 }
 
-input[type="text"], input[type="number"], textarea, select {
+input[type="text"], input[type="number"], input[type="password"], textarea, select {
   width: 100%;
   padding: 12px;
   margin: 8px 0;
