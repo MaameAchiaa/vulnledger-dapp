@@ -1,44 +1,101 @@
 import { useState, useEffect } from 'react';
 import { getContract } from './web3Utils';
 
+const ROLE_NAMES = ['Researcher', 'Developer', 'Verifier'];
+const PATCH_STATUS = ['Indeterminate', 'Compliant', 'Non-Compliant', 'Revoked'];
+
+const shortAddr = (a) => (a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '');
+
 export default function AdminDashboard() {
   const [openVulns, setOpenVulns] = useState([]);
-  const [developers, setDevelopers] = useState([]);
-  
+  const [users, setUsers] = useState([]); // { address, roles: [] }
+  const [patches, setPatches] = useState([]);
+
   const [address, setAddress] = useState('');
-  const [patchId, setPatchId] = useState('');
+  const [selectedUser, setSelectedUser] = useState('');
+  const [selectedRole, setSelectedRole] = useState('Developer');
+  const [selectedPatchId, setSelectedPatchId] = useState('');
   const [status, setStatus] = useState('');
-  
+
   const [assigningVulnId, setAssigningVulnId] = useState(null);
   const [selectedDev, setSelectedDev] = useState('');
+
+  const roleHash = async (contract, roleName) => {
+    if (roleName === 'Researcher') return await contract.RESEARCHER_ROLE();
+    if (roleName === 'Developer') return await contract.DEVELOPER_ROLE();
+    if (roleName === 'Verifier') return await contract.VERIFIER_ROLE();
+    throw new Error('Unknown role');
+  };
 
   const loadBlockchainData = async () => {
     try {
       const contract = await getContract();
-      const devs = await contract.getDevelopers();
-      setDevelopers(devs);
 
+      const [adminRole, researcherRole, developerRole, verifierRole] = await Promise.all([
+        contract.ADMIN_ROLE(),
+        contract.RESEARCHER_ROLE(),
+        contract.DEVELOPER_ROLE(),
+        contract.VERIFIER_ROLE(),
+      ]);
+
+      // Load all users + active roles
+      const userAddresses = await contract.getUsers();
+      const userRows = [];
+      for (const u of userAddresses) {
+        const roles = [];
+        if (await contract.hasRole(adminRole, u)) roles.push('Admin');
+        if (await contract.hasRole(researcherRole, u)) roles.push('Researcher');
+        if (await contract.hasRole(developerRole, u)) roles.push('Developer');
+        if (await contract.hasRole(verifierRole, u)) roles.push('Verifier');
+        userRows.push({ address: u, roles });
+      }
+      setUsers(userRows);
+
+      // Load open vulnerabilities
       const count = await contract.getVulnerabilityCount();
       const vulns = [];
       for (let i = 1; i <= count; i++) {
         const v = await contract.getVulnerability(i);
-        if (Number(v.status) === 0) { // Open
-          vulns.push({ id: Number(v.id), title: v.title, severity: v.severity, researcher: v.researcher });
+        if (Number(v.status) === 0) {
+          vulns.push({
+            id: Number(v.id),
+            title: v.title,
+            severity: v.severity,
+            researcher: v.researcher,
+          });
         }
       }
       setOpenVulns(vulns);
+
+      // Load non-revoked patch attestations
+      const patchCount = await contract.getPatchCount();
+      const patchRows = [];
+      for (let i = 1; i <= patchCount; i++) {
+        const p = await contract.getPatch(i);
+        if (Number(p.status) !== 3) {
+          patchRows.push({
+            id: Number(p.id),
+            vulnerabilityId: Number(p.vulnerabilityId),
+            submittedBy: p.submittedBy,
+            status: PATCH_STATUS[Number(p.status)] || 'Unknown',
+            policyVersion: p.policyVersion,
+          });
+        }
+      }
+      setPatches(patchRows);
     } catch (error) {
-      console.error("Error loading data:", error);
+      console.error('Error loading data:', error);
+      setStatus('❌ Error loading data: ' + (error.reason || error.message));
     }
   };
 
   useEffect(() => {
     loadBlockchainData();
-  }, [status]); 
+  }, []);
 
   // --- GRANT ROLES ---
   const grantRole = async (roleType) => {
-    if (!address) return alert("Enter a wallet address first");
+    if (!address) return alert('Enter a wallet address first');
     try {
       setStatus(`Granting ${roleType} role...`);
       const contract = await getContract();
@@ -49,28 +106,33 @@ export default function AdminDashboard() {
       await tx.wait();
       setStatus(`✅ ${roleType} role granted to ${address}`);
       setAddress('');
-    } catch (error) { setStatus("❌ Error: " + (error.reason || error.message)); }
+      await loadBlockchainData();
+    } catch (error) {
+      setStatus('❌ Error: ' + (error.reason || error.message));
+    }
   };
 
-  // --- REVOKE ROLES (HACKED) ---
-  const revokeWalletRole = async (roleType) => {
-    if (!address) return alert("Enter a wallet address first");
+  // --- REVOKE USER ROLE VIA DROPDOWN ---
+  const revokeSelectedUserRole = async () => {
+    if (!selectedUser) return alert('Select a user first');
+    if (!selectedRole) return alert('Select a role to revoke');
     try {
-      setStatus(`Revoking ${roleType} role...`);
+      setStatus(`Revoking ${selectedRole} role from ${shortAddr(selectedUser)}...`);
       const contract = await getContract();
-      let tx;
-      if (roleType === 'Developer') tx = await contract.revokeRole(await contract.DEVELOPER_ROLE(), address);
-      if (roleType === 'Verifier') tx = await contract.revokeRole(await contract.VERIFIER_ROLE(), address);
-      if (roleType === 'Researcher') tx = await contract.revokeRole(await contract.RESEARCHER_ROLE(), address);
+      const hash = await roleHash(contract, selectedRole);
+      const tx = await contract.revokeRole(hash, selectedUser);
       await tx.wait();
-      setStatus(`✅ ${roleType} role revoked from ${address}`);
-      setAddress('');
-    } catch (error) { setStatus("❌ Error: " + (error.reason || error.message)); }
+      setStatus(`✅ ${selectedRole} role revoked from ${selectedUser}`);
+      setSelectedUser('');
+      await loadBlockchainData();
+    } catch (error) {
+      setStatus('❌ Error: ' + (error.reason || error.message));
+    }
   };
 
   // --- ASSIGN VULNERABILITY ---
   const handleAssign = async (vulnId) => {
-    if (!selectedDev) return alert("Please select a developer first!");
+    if (!selectedDev) return alert('Please select a developer first!');
     try {
       setStatus(`Assigning Vuln #${vulnId}...`);
       const contract = await getContract();
@@ -79,29 +141,39 @@ export default function AdminDashboard() {
       setStatus(`✅ Vuln #${vulnId} assigned successfully!`);
       setAssigningVulnId(null);
       setSelectedDev('');
+      await loadBlockchainData();
     } catch (error) {
-      setStatus("❌ Error: " + (error.reason || error.message));
+      setStatus('❌ Error: ' + (error.reason || error.message));
     }
   };
 
-  // --- REVOKE ATTESTATION ---
-  const revokeAttestation = async () => {
+  // --- REVOKE ATTESTATION VIA DROPDOWN ---
+  const revokeSelectedAttestation = async () => {
+    if (!selectedPatchId) return alert('Select an attestation/patch first');
     try {
-      setStatus(`Revoking attestation for Patch #${patchId}...`);
+      setStatus(`Revoking attestation for Patch #${selectedPatchId}...`);
       const contract = await getContract();
-      const tx = await contract.revokeAttestation(patchId);
+      const tx = await contract.revokeAttestation(selectedPatchId);
       await tx.wait();
-      setStatus("✅ Attestation Revoked!");
-    } catch (error) { setStatus("❌ Error: " + (error.reason || error.message)); }
+      setStatus(`✅ Attestation for Patch #${selectedPatchId} revoked!`);
+      setSelectedPatchId('');
+      await loadBlockchainData();
+    } catch (error) {
+      setStatus('❌ Error: ' + (error.reason || error.message));
+    }
   };
+
+  const activeDevelopers = users.filter((u) => u.roles.includes('Developer'));
 
   return (
     <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b' }}>
       <h2>Admin Dashboard</h2>
-      
+
       {/* TABLE OF OPEN VULNERABILITIES */}
       <h3>Action Required: Unassigned Vulnerabilities</h3>
-      {openVulns.length === 0 ? <p>No open vulnerabilities.</p> : (
+      {openVulns.length === 0 ? (
+        <p>No open vulnerabilities.</p>
+      ) : (
         <table style={{ width: '100%', textAlign: 'left', marginBottom: '20px', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid #334155' }}>
@@ -109,19 +181,20 @@ export default function AdminDashboard() {
             </tr>
           </thead>
           <tbody>
-            {openVulns.map(v => (
+            {openVulns.map((v) => (
               <tr key={v.id} style={{ borderBottom: '1px solid #0f172a' }}>
-                <td>{v.id}</td><td>{v.title}</td><td>{v.severity}</td>
+                <td>{v.id}</td>
+                <td>{v.title}</td>
+                <td>{v.severity}</td>
                 <td>
                   {assigningVulnId === v.id ? (
                     <div style={{ display: 'flex', gap: '5px' }}>
-                      <select value={selectedDev} onChange={e => setSelectedDev(e.target.value)} style={{ padding: '5px' }}>
+                      <select value={selectedDev} onChange={(e) => setSelectedDev(e.target.value)} style={{ padding: '5px' }}>
                         <option value="">-- Select Developer --</option>
-                        {developers
-                          // Hide the Admin's own wallet (which is 0xc43f...) from the list
-                          .filter(dev => dev.toLowerCase() !== "0xc43f2b37b87fc0e68358e663a696505d71c8fe59") 
-                          .map((dev, idx) => (
-                          <option key={idx} value={dev}>{dev}</option>
+                        {activeDevelopers.map((u, idx) => (
+                          <option key={idx} value={u.address}>
+                            {shortAddr(u.address)} ({u.address})
+                          </option>
                         ))}
                       </select>
                       <button onClick={() => handleAssign(v.id)}>Save</button>
@@ -139,49 +212,81 @@ export default function AdminDashboard() {
 
       <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
 
-      {/* ROLE MANAGEMENT */}
-      <h3>Manage Wallet Roles</h3>
-      <input type="text" placeholder="Wallet Address (0x...)" value={address} onChange={e => setAddress(e.target.value)} style={{ width: '100%', maxWidth: '400px', marginBottom: '15px' }} />
-      
-      <div style={{ marginBottom: '15px' }}>
-        <strong>Grant Role:</strong>
-        <div style={{ display: 'flex', gap: '10px', marginTop: '5px' }}>
-          <button onClick={() => grantRole('Researcher')}>Grant Researcher</button>
-          <button onClick={() => grantRole('Developer')}>Grant Developer</button>
-          <button onClick={() => grantRole('Verifier')}>Grant Verifier</button>
-        </div>
-      </div>
-
-      <div>
-        <strong>Revoke Hacked Wallet:</strong>
-        <div style={{ display: 'flex', gap: '10px', marginTop: '5px' }}>
-         
-          <button onClick={() => revokeWalletRole('Researcher')} style={{ backgroundColor: '#be123c' }}>Revoke Researcher</button>
-          <button onClick={() => revokeWalletRole('Developer')} style={{ backgroundColor: '#be123c' }}>Revoke Developer</button>
-          <button onClick={() => revokeWalletRole('Verifier')} style={{ backgroundColor: '#be123c' }}>Revoke Verifier</button>
-        </div>
+      {/* GRANT ROLES */}
+      <h3>Grant Role (New Wallet)</h3>
+      <input
+        type="text"
+        placeholder="Wallet Address (0x...)"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        style={{ width: '100%', maxWidth: '400px', marginBottom: '15px' }}
+      />
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
+        <button onClick={() => grantRole('Researcher')}>Grant Researcher</button>
+        <button onClick={() => grantRole('Developer')}>Grant Developer</button>
+        <button onClick={() => grantRole('Verifier')}>Grant Verifier</button>
       </div>
 
       <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
 
-      {/* REVOKE ATTESTATION */}
-      <h3>Revoke Patch Attestation</h3>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-        <input 
-          type="number" 
-          placeholder="Patch ID" 
-          value={patchId} 
-          onChange={e => setPatchId(e.target.value)} 
-          style={{ width: '150px', margin: 0 }} // Removed default margin
-        />
-        <button 
-          onClick={revokeAttestation} 
-          style={{ backgroundColor: '#be123c', padding: '8px 16px', marginTop: 0, fontSize: '14px' }} 
+      {/* REVOKE USER ROLE VIA DROPDOWN */}
+      <h3>Revoke User Role (Hacked / Offboarding)</h3>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <select
+          value={selectedUser}
+          onChange={(e) => setSelectedUser(e.target.value)}
+          style={{ padding: '8px', minWidth: '360px' }}
         >
-          Revoke Attestation
+          <option value="">-- Select User --</option>
+          {users.map((u, idx) => (
+            <option key={idx} value={u.address}>
+              {u.address} ({u.roles.join(', ') || 'No active role'})
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedRole}
+          onChange={(e) => setSelectedRole(e.target.value)}
+          style={{ padding: '8px' }}
+        >
+          {ROLE_NAMES.map((r) => (
+            <option key={r} value={r}>{r}</option>
+          ))}
+        </select>
+
+        <button onClick={revokeSelectedUserRole} style={{ backgroundColor: '#be123c' }}>
+          Revoke Role
         </button>
       </div>
-      
+
+      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
+
+      {/* REVOKE ATTESTATION VIA DROPDOWN */}
+      <h3>Revoke Patch Attestation</h3>
+      {patches.length === 0 ? (
+        <p>No attestations available to revoke.</p>
+      ) : (
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <select
+            value={selectedPatchId}
+            onChange={(e) => setSelectedPatchId(e.target.value)}
+            style={{ padding: '8px', minWidth: '420px' }}
+          >
+            <option value="">-- Select Attestation --</option>
+            {patches.map((p) => (
+              <option key={p.id} value={p.id}>
+                Patch #{p.id} — Vuln #{p.vulnerabilityId} — {p.status} — {shortAddr(p.submittedBy)}
+              </option>
+            ))}
+          </select>
+
+          <button onClick={revokeSelectedAttestation} style={{ backgroundColor: '#be123c' }}>
+            Revoke Attestation
+          </button>
+        </div>
+      )}
+
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
     </div>
   );
