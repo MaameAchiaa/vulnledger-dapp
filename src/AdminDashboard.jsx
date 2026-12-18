@@ -14,7 +14,9 @@ export default function AdminDashboard() {
   const [address, setAddress] = useState('');
   const [selectedUser, setSelectedUser] = useState('');
   const [selectedRole, setSelectedRole] = useState('Developer');
+  const [roleRevokeReason, setRoleRevokeReason] = useState('');
   const [selectedPatchId, setSelectedPatchId] = useState('');
+  const [revokeReason, setRevokeReason] = useState('');
   const [status, setStatus] = useState('');
 
   const [assigningVulnId, setAssigningVulnId] = useState(null);
@@ -112,18 +114,20 @@ export default function AdminDashboard() {
     }
   };
 
-  // --- REVOKE USER ROLE  ---
+  // --- REVOKE USER ROLE VIA DROPDOWN ---
   const revokeSelectedUserRole = async () => {
     if (!selectedUser) return alert('Select a user first');
     if (!selectedRole) return alert('Select a role to revoke');
+    if (!roleRevokeReason.trim()) return alert('Please provide a reason for revocation (required for transparency)');
     try {
       setStatus(`Revoking ${selectedRole} role from ${shortAddr(selectedUser)}...`);
       const contract = await getContract();
       const hash = await roleHash(contract, selectedRole);
-      const tx = await contract.revokeRole(hash, selectedUser);
+      const tx = await contract.revokeRole(hash, selectedUser, roleRevokeReason.trim());
       await tx.wait();
-      setStatus(`✅ ${selectedRole} role revoked from ${selectedUser}`);
+      setStatus(`✅ ${selectedRole} role revoked from ${selectedUser}. Reason: ${roleRevokeReason.trim()}`);
       setSelectedUser('');
+      setRoleRevokeReason('');
       await loadBlockchainData();
     } catch (error) {
       setStatus('❌ Error: ' + (error.reason || error.message));
@@ -147,16 +151,18 @@ export default function AdminDashboard() {
     }
   };
 
-  // --- REVOKE ATTESTATION  ---
+  // --- REVOKE ATTESTATION VIA DROPDOWN ---
   const revokeSelectedAttestation = async () => {
     if (!selectedPatchId) return alert('Select an attestation/patch first');
+    if (!revokeReason.trim()) return alert('Please provide a reason for revocation (required for transparency)');
     try {
       setStatus(`Revoking attestation for Patch #${selectedPatchId}...`);
       const contract = await getContract();
-      const tx = await contract.revokeAttestation(selectedPatchId);
+      const tx = await contract.revokeAttestation(selectedPatchId, revokeReason.trim());
       await tx.wait();
-      setStatus(`✅ Attestation for Patch #${selectedPatchId} revoked!`);
+      setStatus(`✅ Attestation for Patch #${selectedPatchId} revoked. Reason: ${revokeReason.trim()}`);
       setSelectedPatchId('');
+      setRevokeReason('');
       await loadBlockchainData();
     } catch (error) {
       setStatus('❌ Error: ' + (error.reason || error.message));
@@ -164,6 +170,7 @@ export default function AdminDashboard() {
   };
 
   const activeDevelopers = users.filter((u) => u.roles.includes('Developer'));
+  const revocableUsers = users.filter((u) => !u.roles.includes('Admin'));
 
   return (
     <div style={{ border: '1px solid #cbd5e1', padding: '20px', marginTop: '20px', backgroundColor: '#ffffff', borderRadius: '12px' }}>
@@ -229,7 +236,7 @@ export default function AdminDashboard() {
 
       <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
-      {/* REVOKE USER ROLE  */}
+      {/* REVOKE USER ROLE VIA DROPDOWN */}
       <h3>Revoke User Role (Hacked / Offboarding)</h3>
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
         <select
@@ -238,13 +245,10 @@ export default function AdminDashboard() {
           style={{ padding: '8px', minWidth: '360px' }}
         >
           <option value="">-- Select User --</option>
-          {users
-           .filter((u) => !u.roles.includes('Admin'))
-           .map((u, idx) => (
-         <option key={idx} value={u.address}>
+          {revocableUsers.map((u, idx) => (
+            <option key={idx} value={u.address}>
               {u.address} ({u.roles.join(', ') || 'No active role'})
             </option>
-            
           ))}
         </select>
 
@@ -257,37 +261,57 @@ export default function AdminDashboard() {
             <option key={r} value={r}>{r}</option>
           ))}
         </select>
-
-        <button onClick={revokeSelectedUserRole} style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none' }}>
-          Revoke Role
-        </button>
       </div>
+      <input
+        type="text"
+        placeholder="Reason for revocation (required for transparency)"
+        value={roleRevokeReason}
+        onChange={(e) => setRoleRevokeReason(e.target.value)}
+        style={{ marginTop: '10px', maxWidth: '500px' }}
+      />
+      <button
+        onClick={revokeSelectedUserRole}
+        style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none', marginTop: '5px' }}
+      >
+        Revoke Role
+      </button>
 
       <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
-      {/* REVOKE ATTESTATION  */}
+      {/* REVOKE ATTESTATION VIA DROPDOWN */}
       <h3>Revoke Patch Attestation</h3>
       {patches.length === 0 ? (
         <p>No attestations available to revoke.</p>
       ) : (
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            value={selectedPatchId}
-            onChange={(e) => setSelectedPatchId(e.target.value)}
-            style={{ padding: '8px', minWidth: '420px' }}
+        <>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <select
+              value={selectedPatchId}
+              onChange={(e) => setSelectedPatchId(e.target.value)}
+              style={{ padding: '8px', minWidth: '420px' }}
+            >
+              <option value="">-- Select Attestation --</option>
+              {patches.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Patch #{p.id} — Vuln #{p.vulnerabilityId} — {p.status} — {shortAddr(p.submittedBy)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="text"
+            placeholder="Reason for revocation (required for transparency)"
+            value={revokeReason}
+            onChange={(e) => setRevokeReason(e.target.value)}
+            style={{ marginTop: '10px', maxWidth: '500px' }}
+          />
+          <button
+            onClick={revokeSelectedAttestation}
+            style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none', marginTop: '5px' }}
           >
-            <option value="">-- Select Attestation --</option>
-            {patches.map((p) => (
-              <option key={p.id} value={p.id}>
-                Patch #{p.id} — Vuln #{p.vulnerabilityId} — {p.status} — {shortAddr(p.submittedBy)}
-              </option>
-            ))}
-          </select>
-
-          <button onClick={revokeSelectedAttestation} style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none' }}>
             Revoke Attestation
           </button>
-        </div>
+        </>
       )}
 
       {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#b45309' }}>{status}</p>}

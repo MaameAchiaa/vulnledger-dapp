@@ -100,11 +100,20 @@ export default function VerifyPatch() {
         metaJson = [{ filename: "Original Raw File (Old Format)", hash: data.merkleRoot, cid: data.ipfsHash }];
       }
 
+      // Fetch revocation reason if the attestation was revoked
+      let revokeReason = '';
+      if (Number(data.status) === 3) {
+        try {
+          revokeReason = await contract.revocationReasons(idToFetch);
+        } catch (e) { /* ignore */ }
+      }
+
       setMetadata(metaJson);
       setPatchData({
         merkleRoot: data.merkleRoot,
         ipfsHash: data.ipfsHash,
-        status: Number(data.status)
+        status: Number(data.status),
+        revokeReason
       });
       setStatus("Data fetched.");
     } catch (error) {
@@ -287,6 +296,12 @@ export default function VerifyPatch() {
             <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
             <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? '#b91c1c' : '#15803d' }}>{getStatusText(patchData.status)}</span></p>
 
+            {patchData.status === 3 && (
+              <p style={{ background: '#fee2e2', border: '1px solid #fecaca', padding: '10px', borderRadius: '6px', color: '#991b1b' }}>
+                <strong>Revocation Reason (on-chain):</strong> {patchData.revokeReason || 'Not provided'}
+              </p>
+            )}
+
             <h4>Select a file to verify:</h4>
             <ul>
               {metadata.map((file, index) => (
@@ -325,7 +340,9 @@ export default function VerifyPatch() {
               </div>
             ) : (
               <p style={{ marginTop: '15px', color: '#64748b' }}>
-                {patchData.status === 3 ? "This patch has been revoked by the Admin." : "This patch has already been attested."}
+                {patchData.status === 3
+                  ? `This patch has been revoked by the Admin. Reason: ${patchData.revokeReason || 'Not provided'}`
+                  : "This patch has already been attested."}
               </p>
             )}
           </div>
