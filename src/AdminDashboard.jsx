@@ -112,7 +112,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // --- REVOKE USER ROLE VIA DROPDOWN ---
+  // --- REVOKE USER ROLE  ---
   const revokeSelectedUserRole = async () => {
     if (!selectedUser) return alert('Select a user first');
     if (!selectedRole) return alert('Select a role to revoke');
@@ -147,7 +147,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // --- REVOKE ATTESTATION VIA DROPDOWN ---
+  // --- REVOKE ATTESTATION  ---
   const revokeSelectedAttestation = async () => {
     if (!selectedPatchId) return alert('Select an attestation/patch first');
     try {
@@ -229,7 +229,7 @@ export default function AdminDashboard() {
 
       <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
-      {/* REVOKE USER ROLE VIA DROPDOWN */}
+      {/* REVOKE USER ROLE  */}
       <h3>Revoke User Role (Hacked / Offboarding)</h3>
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
         <select
@@ -238,10 +238,13 @@ export default function AdminDashboard() {
           style={{ padding: '8px', minWidth: '360px' }}
         >
           <option value="">-- Select User --</option>
-          {users.map((u, idx) => (
-            <option key={idx} value={u.address}>
+          {users
+           .filter((u) => !u.roles.includes('Admin'))
+           .map((u, idx) => (
+         <option key={idx} value={u.address}>
               {u.address} ({u.roles.join(', ') || 'No active role'})
             </option>
+            
           ))}
         </select>
 
@@ -262,7 +265,7 @@ export default function AdminDashboard() {
 
       <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
-      {/* REVOKE ATTESTATION VIA DROPDOWN */}
+      {/* REVOKE ATTESTATION  */}
       <h3>Revoke Patch Attestation</h3>
       {patches.length === 0 ? (
         <p>No attestations available to revoke.</p>

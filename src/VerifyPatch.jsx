@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getContract } from './web3Utils';
-import { generateMerkleRoot } from './cryptoUtils';
+import { generateMerkleRoot, verifyMerkleProof } from './cryptoUtils';
 import CryptoJS from 'crypto-js';
 
 export default function VerifyPatch() {
@@ -111,6 +111,15 @@ export default function VerifyPatch() {
           setStatus(`⚠️ TAMPERED! ${fileObj.filename} does not match the metadata record.`);
           return;
         }
+        if (Array.isArray(fileObj.merkleProof)) {
+          const proofOk = verifyMerkleProof(fileObj.hash, fileObj.merkleProof, patchData.merkleRoot);
+          if (proofOk) {
+            setStatus(`✅ INTEGRITY VERIFIED! ${fileObj.filename} is authentic. Merkle inclusion proof matches the on-chain root.`);
+          } else {
+            setStatus("⚠️ TAMPERED! Merkle inclusion proof does not match the on-chain Merkle root.");
+          }
+          return;
+      }
 
         const allHashes = metadata.map(m => m.hash);
         const rebuiltRoot = generateMerkleRoot(allHashes);
@@ -214,6 +223,16 @@ export default function VerifyPatch() {
                   </a>
 
                   <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>Verify</button>
+                  {file.merkleProof && (
+                    <details style={{ marginTop: '5px' }}>
+                      <summary style={{ cursor: 'pointer', fontSize: '12px', color: '#475569' }}>
+                        Merkle Proof ({file.merkleProof.length} sibling hashes)
+                      </summary>
+                      <ul style={{ fontSize: '11px', wordBreak: 'break-all' }}>
+                        {file.merkleProof.map((p, i) => <li key={i}>{p}</li>)}
+                      </ul>
+                    </details>
+        )}
                 </li>
               ))}
             </ul>

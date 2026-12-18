@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { generateFileHash, generateMerkleRoot } from './cryptoUtils';
+import { generateFileHash, generateMerkleRoot,generateMerkleProof } from './cryptoUtils';
 import { uploadToIPFS } from './ipfsUtils';
 import { getContract } from './web3Utils';
 
@@ -44,8 +44,14 @@ export default function SubmitPatch({ account }) {
       const metadata = [];
       for (let i = 0; i < files.length; i++) {
         const cid = await uploadToIPFS(files[i]);
-        metadata.push({ filename: files[i].name, hash: hashes[i], cid: cid });
-      }
+        const merkleProof = generateMerkleProof(hashes, hashes[i]);
+        metadata.push({
+          filename: files[i].name,
+          hash: hashes[i],
+          cid: cid,
+          merkleProof: merkleProof
+      });
+    }
 
       setStatus("3. Uploading Metadata JSON to IPFS...");
       const metadataBlob = new Blob([JSON.stringify(metadata)], { type: 'application/json' });
