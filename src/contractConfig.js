@@ -1,6 +1,5 @@
 // ABI array 
 export const VULNLEDGER_ABI = [
-	
 	{
 		"inputs": [],
 		"name": "AssigneeNotDeveloper",
@@ -43,6 +42,11 @@ export const VULNLEDGER_ABI = [
 	},
 	{
 		"inputs": [],
+		"name": "ReasonRequired",
+		"type": "error"
+	},
+	{
+		"inputs": [],
 		"name": "ReentrantCall",
 		"type": "error"
 	},
@@ -80,6 +84,12 @@ export const VULNLEDGER_ABI = [
 				"internalType": "address",
 				"name": "admin",
 				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "string",
+				"name": "reason",
+				"type": "string"
 			}
 		],
 		"name": "AttestationRevoked",
@@ -186,6 +196,12 @@ export const VULNLEDGER_ABI = [
 				"internalType": "address",
 				"name": "account",
 				"type": "address"
+			},
+			{
+				"indexed": false,
+				"internalType": "string",
+				"name": "reason",
+				"type": "string"
 			}
 		],
 		"name": "RoleRevoked",
@@ -347,6 +363,11 @@ export const VULNLEDGER_ABI = [
 				"internalType": "uint256",
 				"name": "_patchId",
 				"type": "uint256"
+			},
+			{
+				"internalType": "string",
+				"name": "_reason",
+				"type": "string"
 			}
 		],
 		"name": "revokeAttestation",
@@ -365,6 +386,11 @@ export const VULNLEDGER_ABI = [
 				"internalType": "address",
 				"name": "account",
 				"type": "address"
+			},
+			{
+				"internalType": "string",
+				"name": "_reason",
+				"type": "string"
 			}
 		],
 		"name": "revokeRole",
@@ -447,11 +473,6 @@ export const VULNLEDGER_ABI = [
 		"type": "function"
 	},
 	{
-		"inputs": [],
-		"stateMutability": "nonpayable",
-		"type": "constructor"
-	},
-	{
 		"inputs": [
 			{
 				"internalType": "uint256",
@@ -473,6 +494,11 @@ export const VULNLEDGER_ABI = [
 		"outputs": [],
 		"stateMutability": "nonpayable",
 		"type": "function"
+	},
+	{
+		"inputs": [],
+		"stateMutability": "nonpayable",
+		"type": "constructor"
 	},
 	{
 		"inputs": [],
@@ -834,6 +860,49 @@ export const VULNLEDGER_ABI = [
 		"type": "function"
 	},
 	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"name": "revocationReasons",
+		"outputs": [
+			{
+				"internalType": "string",
+				"name": "",
+				"type": "string"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			},
+			{
+				"internalType": "bytes32",
+				"name": "",
+				"type": "bytes32"
+			}
+		],
+		"name": "roleRevocationReasons",
+		"outputs": [
+			{
+				"internalType": "string",
+				"name": "",
+				"type": "string"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
 		"inputs": [],
 		"name": "VERIFIER_ROLE",
 		"outputs": [
@@ -934,8 +1003,7 @@ export const VULNLEDGER_ABI = [
 		"stateMutability": "view",
 		"type": "function"
 	}
-
 ];
 
 //Contract Address  
-export const CONTRACT_ADDRESS = "0x92b751CbBf06B37Bf5573353860C172C5Ce18ed9";
+export const CONTRACT_ADDRESS = "0x9cE4cB7056aB89BD5C09D77E5b183E998172Dd77";
