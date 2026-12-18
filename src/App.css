@@ -1,3 +1,10 @@
+body {
+  background-color: #f8fafc;
+  color: #0f172a;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
 .app-container {
   max-width: 900px;
   margin: 0 auto;
@@ -6,18 +13,18 @@
 }
 
 .wallet-box {
-  background-color: #1e293b;
+  background-color: #ffffff;
   padding: 20px;
   border-radius: 12px;
-  border: 1px solid #334155;
+  border: 1px solid #cbd5e1;
   margin-bottom: 30px;
   text-align: center;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
 .connect-btn {
-  background-color: #6366f1; /* Indigo accent */
-  color: white;
+  background-color: #4f46e5; /* Indigo accent */
+  color: #ffffff;
   border: none;
   padding: 12px 24px;
   font-size: 16px;
@@ -28,7 +35,7 @@
 }
 
 .connect-btn:hover {
-  background-color: #4f46e5;
+  background-color: #4338ca;
 }
 
 input[type="text"], input[type="number"], textarea, select {
@@ -36,22 +43,23 @@ input[type="text"], input[type="number"], textarea, select {
   padding: 12px;
   margin: 8px 0;
   border-radius: 8px;
-  border: 1px solid #334155;
-  background-color: #0f172a;
-  color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
   box-sizing: border-box;
   outline: none;
 }
 
 input:focus, textarea:focus, select:focus {
-  border-color: #6366f1;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
 }
 
 button {
-  background-color: #334155;
-  color: #f8fafc;
+  background-color: #e2e8f0;
+  color: #0f172a;
   padding: 10px 20px;
-  border: none;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
@@ -59,5 +67,15 @@ button {
 }
 
 button:hover {
-  background-color: #475569;
+  background-color: #cbd5e1;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #ffffff;
+}
+
+th {
+  color: #334155;
 }

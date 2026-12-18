@@ -38,13 +38,13 @@ function App() {
       const contract = await getContract();
       const isAdmin = await contract.hasRole(await contract.ADMIN_ROLE(), address);
       if (isAdmin) { setRole('Admin'); return; }
-      
+
       const isDev = await contract.hasRole(await contract.DEVELOPER_ROLE(), address);
       if (isDev) { setRole('Developer'); return; }
-      
+
       const isVerifier = await contract.hasRole(await contract.VERIFIER_ROLE(), address);
       if (isVerifier) { setRole('Verifier'); return; }
-      
+
       const isResearcher = await contract.hasRole(await contract.RESEARCHER_ROLE(), address);
       if (isResearcher) { setRole('Researcher'); return; }
 
@@ -56,15 +56,15 @@ function App() {
 
   return (
     <div className="app-container">
-      <h1 style={{ textAlign: 'center', marginBottom: '30px', color: '#3b82f6' }}>VulnLedger DApp</h1>
-      
+      <h1 style={{ textAlign: 'center', marginBottom: '30px', color: '#1d4ed8' }}>VulnLedger DApp</h1>
+
       <div className="wallet-box">
         {!account ? (
           <button className="connect-btn" onClick={handleConnect}>Connect MetaMask</button>
         ) : (
           <div>
-            <p style={{ color: '#34d399', fontWeight: 'bold' }}>✅ Connected: {account}</p>
-            <p style={{ color: '#fbbf24', fontWeight: 'bold' }}><strong>Detected Role:</strong> {role}</p>
+            <p style={{ color: '#15803d', fontWeight: 'bold' }}>✅ Connected: {account}</p>
+            <p style={{ color: '#b45309', fontWeight: 'bold' }}><strong>Detected Role:</strong> {role}</p>
           </div>
         )}
       </div>
@@ -78,9 +78,9 @@ function App() {
       )}
       {account && role === 'Developer' && <SubmitPatch account={account} />}
       {account && role === 'Verifier' && <VerifyPatch />}
-      
+
       {account && role === 'None' && (
-        <p style={{ color: '#ef4444', fontWeight: 'bold', textAlign: 'center' }}>⚠️ No role assigned.</p>
+        <p style={{ color: '#b91c1c', fontWeight: 'bold', textAlign: 'center' }}>⚠️ No role assigned.</p>
       )}
     </div>
   );

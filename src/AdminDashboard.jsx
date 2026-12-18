@@ -166,7 +166,7 @@ export default function AdminDashboard() {
   const activeDevelopers = users.filter((u) => u.roles.includes('Developer'));
 
   return (
-    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b' }}>
+    <div style={{ border: '1px solid #cbd5e1', padding: '20px', marginTop: '20px', backgroundColor: '#ffffff', borderRadius: '12px' }}>
       <h2>Admin Dashboard</h2>
 
       {/* TABLE OF OPEN VULNERABILITIES */}
@@ -176,13 +176,13 @@ export default function AdminDashboard() {
       ) : (
         <table style={{ width: '100%', textAlign: 'left', marginBottom: '20px', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #334155' }}>
+            <tr style={{ borderBottom: '1px solid #cbd5e1' }}>
               <th>ID</th><th>Title</th><th>Severity</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
             {openVulns.map((v) => (
-              <tr key={v.id} style={{ borderBottom: '1px solid #0f172a' }}>
+              <tr key={v.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                 <td>{v.id}</td>
                 <td>{v.title}</td>
                 <td>{v.severity}</td>
@@ -198,7 +198,7 @@ export default function AdminDashboard() {
                         ))}
                       </select>
                       <button onClick={() => handleAssign(v.id)}>Save</button>
-                      <button onClick={() => setAssigningVulnId(null)} style={{ backgroundColor: 'grey' }}>Cancel</button>
+                      <button onClick={() => setAssigningVulnId(null)} style={{ backgroundColor: '#e2e8f0', color: '#0f172a' }}>Cancel</button>
                     </div>
                   ) : (
                     <button onClick={() => setAssigningVulnId(v.id)}>Assign</button>
@@ -210,7 +210,7 @@ export default function AdminDashboard() {
         </table>
       )}
 
-      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
+      <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
       {/* GRANT ROLES */}
       <h3>Grant Role (New Wallet)</h3>
@@ -227,7 +227,7 @@ export default function AdminDashboard() {
         <button onClick={() => grantRole('Verifier')}>Grant Verifier</button>
       </div>
 
-      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
+      <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
       {/* REVOKE USER ROLE VIA DROPDOWN */}
       <h3>Revoke User Role (Hacked / Offboarding)</h3>
@@ -255,12 +255,12 @@ export default function AdminDashboard() {
           ))}
         </select>
 
-        <button onClick={revokeSelectedUserRole} style={{ backgroundColor: '#be123c' }}>
+        <button onClick={revokeSelectedUserRole} style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none' }}>
           Revoke Role
         </button>
       </div>
 
-      <hr style={{ margin: '20px 0', borderColor: '#334155' }} />
+      <hr style={{ margin: '20px 0', borderColor: '#cbd5e1' }} />
 
       {/* REVOKE ATTESTATION VIA DROPDOWN */}
       <h3>Revoke Patch Attestation</h3>
@@ -281,13 +281,13 @@ export default function AdminDashboard() {
             ))}
           </select>
 
-          <button onClick={revokeSelectedAttestation} style={{ backgroundColor: '#be123c' }}>
+          <button onClick={revokeSelectedAttestation} style={{ backgroundColor: '#dc2626', color: '#ffffff', border: 'none' }}>
             Revoke Attestation
           </button>
         </div>
       )}
 
-      {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
+      {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#b45309' }}>{status}</p>}
     </div>
   );
 }

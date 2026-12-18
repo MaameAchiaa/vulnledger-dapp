@@ -35,10 +35,10 @@ export default function VerifyPatch() {
             const patch = await contract.getPatch(patchIds[j]);
             // If the patch is Indeterminate (0), it needs verification
             if (Number(patch.status) === 0) {
-              pending.push({ 
-                patchId: Number(patch.id), 
-                vulnId: Number(vuln.id), 
-                title: vuln.title 
+              pending.push({
+                patchId: Number(patch.id),
+                vulnId: Number(vuln.id),
+                title: vuln.title
               });
             }
           }
@@ -59,7 +59,7 @@ export default function VerifyPatch() {
       setStatus("Fetching data from blockchain...");
       const contract = await getContract();
       const data = await contract.getPatch(idToFetch);
-      
+
       setStatus("Fetching metadata from IPFS...");
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
       const textData = await response.text();
@@ -70,7 +70,7 @@ export default function VerifyPatch() {
         description: vuln.description,
         ipfsHash: vuln.ipfsHash
       });
-      
+
       let metaJson = [];
       try {
         metaJson = JSON.parse(textData);
@@ -78,7 +78,7 @@ export default function VerifyPatch() {
       } catch (e) {
         metaJson = [{ filename: "Original Raw File (Old Format)", hash: data.merkleRoot, cid: data.ipfsHash }];
       }
-      
+
       setMetadata(metaJson);
       setPatchData({
         merkleRoot: data.merkleRoot,
@@ -101,12 +101,12 @@ export default function VerifyPatch() {
       setStatus(`Downloading ${fileObj.filename} from IPFS...`);
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${fileObj.cid}`);
       const blob = await response.blob();
-      
+
       const reader = new FileReader();
       reader.onload = (event) => {
         const wordArray = CryptoJS.lib.WordArray.create(event.target.result);
         const computedHash = '0x' + CryptoJS.SHA256(wordArray).toString(CryptoJS.enc.Hex);
-        
+
         if (computedHash !== fileObj.hash) {
           setStatus(`⚠️ TAMPERED! ${fileObj.filename} does not match the metadata record.`);
           return;
@@ -142,26 +142,26 @@ export default function VerifyPatch() {
   };
 
   return (
-    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b' }}>
+    <div style={{ border: '1px solid #cbd5e1', padding: '20px', marginTop: '20px', backgroundColor: '#ffffff', borderRadius: '12px' }}>
       <h2>Verify Patch (Verifier)</h2>
 
       {/* PENDING PATCHES TABLE */}
-      <div style={{ marginBottom: '20px', background: '#0f172a', padding: '15px', borderRadius: '8px' }}>
+      <div style={{ marginBottom: '20px', background: '#f1f5f9', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
         <h3>Patches Pending Attestation</h3>
         {pendingPatches.length === 0 ? <p>No patches pending verification.</p> : (
           <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #334155' }}>
+              <tr style={{ borderBottom: '1px solid #cbd5e1' }}>
                 <th>Patch ID</th><th>Vulnerability</th><th>Action</th>
               </tr>
             </thead>
             <tbody>
               {pendingPatches.map(p => (
-                <tr key={p.patchId} style={{ borderBottom: '1px solid #334155' }}>
+                <tr key={p.patchId} style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td>{p.patchId}</td>
                   <td>#{p.vulnId} - {p.title}</td>
                   <td>
-                    <button onClick={() => handleSelectPending(p.patchId)} style={{ backgroundColor: '#eab308', color: 'black', padding: '5px 10px' }}>
+                    <button onClick={() => handleSelectPending(p.patchId)} style={{ backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}>
                       Review
                     </button>
                   </td>
@@ -173,7 +173,7 @@ export default function VerifyPatch() {
       </div>
 
       {/* VERIFICATION DETAILS */}
-      <div style={{ borderTop: '2px solid #334155', paddingTop: '20px' }}>
+      <div style={{ borderTop: '2px solid #cbd5e1', paddingTop: '20px' }}>
         <h3>Review Patch #{patchId}</h3>
         <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
           <input type="number" placeholder="Or enter Patch ID manually" value={patchId} onChange={e => setPatchId(e.target.value)} />
@@ -181,59 +181,59 @@ export default function VerifyPatch() {
         </div>
 
         {patchData && (
-          <div style={{ background: '#0f172a', padding: '15px', borderRadius: '8px', border: '1px solid #334155' }}>
-          <div style={{ marginBottom: '15px', padding: '10px', background: '#0f172a', borderRadius: '5px' }}>
-            <h4 style={{ margin: '0 0 10px 0', color: '#fbbf24' }}>Original Vulnerability Report</h4>
-            <p><strong>Title:</strong> {vulnData.title}</p>
-            <p><strong>Description:</strong> {vulnData.description}</p>
-            <a 
-              href={`https://gateway.pinata.cloud/ipfs/${vulnData.ipfsHash}`} 
-              target="_blank" 
-              rel="noreferrer"
-              style={{ color: '#4ade80', textDecoration: 'underline' }}
-            >
-              (Open Original Report File)
-            </a>
-          </div>
+          <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <div style={{ marginBottom: '15px', padding: '10px', background: '#eef2ff', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
+              <h4 style={{ margin: '0 0 10px 0', color: '#b45309' }}>Original Vulnerability Report</h4>
+              <p><strong>Title:</strong> {vulnData.title}</p>
+              <p><strong>Description:</strong> {vulnData.description}</p>
+              <a
+                href={`https://gateway.pinata.cloud/ipfs/${vulnData.ipfsHash}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#15803d', textDecoration: 'underline' }}
+              >
+                (Open Original Report File)
+              </a>
+            </div>
             <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
-            <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? 'red' : '#4ade80' }}>{getStatusText(patchData.status)}</span></p>
+            <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? '#b91c1c' : '#15803d' }}>{getStatusText(patchData.status)}</span></p>
 
             <h4>Select a file to verify:</h4>
             <ul>
-                {metadata.map((file, index) => (
+              {metadata.map((file, index) => (
                 <li key={index} style={{ marginBottom: '10px' }}>
-                  {file.filename} 
+                  {file.filename}
                   {/* ADD THIS LINK */}
-                  <a 
-                    href={`https://gateway.pinata.cloud/ipfs/${file.cid}`} 
-                    target="_blank" 
+                  <a
+                    href={`https://gateway.pinata.cloud/ipfs/${file.cid}`}
+                    target="_blank"
                     rel="noreferrer"
-                    style={{ marginLeft: '10px', color: '#4ade80', textDecoration: 'underline' }}
+                    style={{ marginLeft: '10px', color: '#15803d', textDecoration: 'underline' }}
                   >
                     (Open File)
                   </a>
-                  
-                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: 'black' }}>Verify</button>
+
+                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>Verify</button>
                 </li>
               ))}
             </ul>
-            
+
             {patchData.status === 0 ? (
-              <div style={{ marginTop: '15px', borderTop: '1px solid #334155', paddingTop: '15px', display: 'flex', gap: '10px' }}>
-                <button onClick={() => attest(1)} style={{ backgroundColor: 'green', color: 'white' }}>Mark Compliant</button>
-                <button onClick={() => attest(2)} style={{ backgroundColor: '#991b1b', color: 'white' }}>Mark Non-Compliant</button>
-                <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: 'black' }}>Mark Indeterminate</button>
+              <div style={{ marginTop: '15px', borderTop: '1px solid #cbd5e1', paddingTop: '15px', display: 'flex', gap: '10px' }}>
+                <button onClick={() => attest(1)} style={{ backgroundColor: '#15803d', color: '#ffffff', border: 'none' }}>Mark Compliant</button>
+                <button onClick={() => attest(2)} style={{ backgroundColor: '#b91c1c', color: '#ffffff', border: 'none' }}>Mark Non-Compliant</button>
+                <button onClick={() => attest(0)} style={{ backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>Mark Indeterminate</button>
               </div>
             ) : (
-              <p style={{ marginTop: '15px', color: '#a0aec0' }}>
+              <p style={{ marginTop: '15px', color: '#64748b' }}>
                 {patchData.status === 3 ? "This patch has been revoked by the Admin." : "This patch has already been attested."}
               </p>
             )}
           </div>
         )}
       </div>
-      
-      {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#fbbf24' }}>{status}</p>}
+
+      {status && <p style={{ marginTop: '15px', fontWeight: 'bold', color: '#b45309' }}>{status}</p>}
     </div>
   );
 }

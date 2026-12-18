@@ -32,21 +32,21 @@ export default function TrackDisclosure({ account }) {
   }, [account]);
 
   return (
-    <div style={{ border: '1px solid #334155', padding: '20px', marginTop: '20px', backgroundColor: '#1e293b', borderRadius: '12px' }}>
+    <div style={{ border: '1px solid #cbd5e1', padding: '20px', marginTop: '20px', backgroundColor: '#ffffff', borderRadius: '12px' }}>
       <h2>My Disclosures (Researcher)</h2>
-      {myReports.length === 0 ? <p style={{ color: '#94a3b8' }}>You haven't submitted any vulnerabilities yet.</p> : (
+      {myReports.length === 0 ? <p style={{ color: '#64748b' }}>You haven't submitted any vulnerabilities yet.</p> : (
         <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid #334155', color: '#94a3b8' }}>
+            <tr style={{ borderBottom: '1px solid #cbd5e1', color: '#475569' }}>
               <th style={{ paddingBottom: '10px' }}>ID</th><th style={{ paddingBottom: '10px' }}>Title</th><th style={{ paddingBottom: '10px' }}>Current Status</th>
             </tr>
           </thead>
           <tbody>
             {myReports.map(r => (
-              <tr key={r.id} style={{ borderBottom: '1px solid #0f172a' }}>
+              <tr key={r.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
                 <td style={{ padding: '10px 0' }}>{r.id}</td>
                 <td style={{ padding: '10px 0' }}>{r.title}</td>
-                <td style={{ padding: '10px 0', color: r.status.includes('✅') ? '#34d399' : '#fbbf24', fontWeight: 'bold' }}>
+                <td style={{ padding: '10px 0', color: r.status.includes('✅') ? '#15803d' : '#b45309', fontWeight: 'bold' }}>
                   {r.status}
                 </td>
               </tr>
