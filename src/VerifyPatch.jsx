@@ -19,7 +19,6 @@ export default function VerifyPatch() {
     return 'Unknown';
   };
 
-  // 1. Load all pending patches for the Verifier to see
   const loadPendingPatches = async () => {
     try {
       const contract = await getContract();
@@ -28,12 +27,10 @@ export default function VerifyPatch() {
 
       for (let i = 1; i <= vulnCount; i++) {
         const vuln = await contract.getVulnerability(i);
-        // Status 2 = Patched (Developer has submitted a patch)
         if (Number(vuln.status) === 2) {
           const patchIds = await contract.getPatchesForVulnerability(i);
           for (let j = 0; j < patchIds.length; j++) {
             const patch = await contract.getPatch(patchIds[j]);
-            // If the patch is Indeterminate (0), it needs verification
             if (Number(patch.status) === 0) {
               pending.push({
                 patchId: Number(patch.id),
@@ -52,7 +49,7 @@ export default function VerifyPatch() {
 
   useEffect(() => {
     loadPendingPatches();
-  }, [status]); // Reload list when a status changes (after verifying)
+  }, [status]);
 
   const fetchPatch = async (idToFetch = patchId) => {
     try {
@@ -63,12 +60,36 @@ export default function VerifyPatch() {
       setStatus("Fetching metadata from IPFS...");
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
       const textData = await response.text();
-      // Fetch the original vulnerability associated with this patch
+
       const vuln = await contract.getVulnerability(data.vulnerabilityId);
+
+      // Try to parse vulnerability disclosure metadata (new salted-commitment format)
+      let reportCid = vuln.ipfsHash;
+      let isLegacy = true;
+      let vFileHash = null;
+      let vNonce = null;
+      try {
+        const metaResp = await fetch(`https://gateway.pinata.cloud/ipfs/${vuln.ipfsHash}`);
+        const metaText = await metaResp.text();
+        const parsed = JSON.parse(metaText);
+        if (parsed && parsed.reportCid && parsed.fileHash && parsed.nonce) {
+          reportCid = parsed.reportCid;
+          isLegacy = false;
+          vFileHash = parsed.fileHash;
+          vNonce = parsed.nonce;
+        }
+      } catch (e) {
+        // legacy format: vuln.ipfsHash is the raw report file
+      }
+
       setVulnData({
         title: vuln.title,
         description: vuln.description,
-        ipfsHash: vuln.ipfsHash
+        contentHash: vuln.contentHash,
+        reportCid,
+        fileHash: vFileHash,
+        nonce: vNonce,
+        isLegacy
       });
 
       let metaJson = [];
@@ -93,7 +114,7 @@ export default function VerifyPatch() {
 
   const handleSelectPending = (id) => {
     setPatchId(id.toString());
-    fetchPatch(id); // Automatically fetch when selected
+    fetchPatch(id);
   };
 
   const verifyFile = async (fileObj) => {
@@ -111,6 +132,7 @@ export default function VerifyPatch() {
           setStatus(`⚠️ TAMPERED! ${fileObj.filename} does not match the metadata record.`);
           return;
         }
+
         if (Array.isArray(fileObj.merkleProof)) {
           const proofOk = verifyMerkleProof(fileObj.hash, fileObj.merkleProof, patchData.merkleRoot);
           if (proofOk) {
@@ -119,7 +141,7 @@ export default function VerifyPatch() {
             setStatus("⚠️ TAMPERED! Merkle inclusion proof does not match the on-chain Merkle root.");
           }
           return;
-      }
+        }
 
         const allHashes = metadata.map(m => m.hash);
         const rebuiltRoot = generateMerkleRoot(allHashes);
@@ -136,6 +158,47 @@ export default function VerifyPatch() {
     }
   };
 
+  const verifyReportCommitment = async () => {
+    if (!vulnData) return;
+    try {
+      setStatus("Downloading original report from IPFS...");
+      const response = await fetch(`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`);
+      const blob = await response.blob();
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const wordArray = CryptoJS.lib.WordArray.create(event.target.result);
+        const computedFileHash = '0x' + CryptoJS.SHA256(wordArray).toString(CryptoJS.enc.Hex);
+
+        if (vulnData.isLegacy) {
+          if (computedFileHash.toLowerCase() === vulnData.contentHash.toLowerCase()) {
+            setStatus("✅ LEGACY COMMITMENT VERIFIED: report hash matches on-chain contentHash.");
+          } else {
+            setStatus("⚠️ TAMPERED! Report hash does not match on-chain contentHash.");
+          }
+          return;
+        }
+
+        if (computedFileHash.toLowerCase() !== vulnData.fileHash.toLowerCase()) {
+          setStatus("⚠️ TAMPERED! Report file hash does not match disclosure metadata.");
+          return;
+        }
+
+        const recomputedCommitment =
+          '0x' + CryptoJS.SHA256(computedFileHash.slice(2) + vulnData.nonce.slice(2)).toString(CryptoJS.enc.Hex);
+
+        if (recomputedCommitment.toLowerCase() === vulnData.contentHash.toLowerCase()) {
+          setStatus("✅ COMMITMENT VERIFIED: SHA-256(fileHash || nonce) matches on-chain commitment.");
+        } else {
+          setStatus("⚠️ TAMPERED! Recomputed commitment does not match on-chain contentHash.");
+        }
+      };
+      reader.readAsArrayBuffer(blob);
+    } catch (error) {
+      setStatus("❌ Error verifying commitment: " + error.message);
+    }
+  };
+
   const attest = async (attestationStatus) => {
     try {
       setStatus("Sending attestation to Blockchain...");
@@ -143,7 +206,7 @@ export default function VerifyPatch() {
       const tx = await contract.verifyPatch(patchId, attestationStatus, "v1.0");
       await tx.wait();
       setStatus("✅ Attestation recorded!");
-      setPatchData(null); // Clear the form
+      setPatchData(null);
       setPatchId('');
     } catch (error) {
       setStatus("❌ Error: " + (error.reason || error.message));
@@ -195,15 +258,32 @@ export default function VerifyPatch() {
               <h4 style={{ margin: '0 0 10px 0', color: '#b45309' }}>Original Vulnerability Report</h4>
               <p><strong>Title:</strong> {vulnData.title}</p>
               <p><strong>Description:</strong> {vulnData.description}</p>
-              <a
-                href={`https://gateway.pinata.cloud/ipfs/${vulnData.ipfsHash}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: '#15803d', textDecoration: 'underline' }}
-              >
-                (Open Original Report File)
-              </a>
+              <p style={{ wordBreak: 'break-all' }}>
+                <strong>On-Chain Commitment (contentHash):</strong> {vulnData.contentHash}
+              </p>
+              {!vulnData.isLegacy && (
+                <p style={{ wordBreak: 'break-all', fontSize: '12px', color: '#475569' }}>
+                  <strong>Nonce:</strong> {vulnData.nonce}
+                </p>
+              )}
+              <div style={{ marginTop: '8px' }}>
+                <a
+                  href={`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#15803d', textDecoration: 'underline' }}
+                >
+                  (Open Original Report File)
+                </a>
+                <button
+                  onClick={verifyReportCommitment}
+                  style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}
+                >
+                  Verify Commitment
+                </button>
+              </div>
             </div>
+
             <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Merkle Root:</strong> {patchData.merkleRoot}</p>
             <p><strong>Current Status:</strong> <span style={{ color: patchData.status === 3 ? '#b91c1c' : '#15803d' }}>{getStatusText(patchData.status)}</span></p>
 
@@ -212,7 +292,6 @@ export default function VerifyPatch() {
               {metadata.map((file, index) => (
                 <li key={index} style={{ marginBottom: '10px' }}>
                   {file.filename}
-                  {/* ADD THIS LINK */}
                   <a
                     href={`https://gateway.pinata.cloud/ipfs/${file.cid}`}
                     target="_blank"
@@ -221,8 +300,9 @@ export default function VerifyPatch() {
                   >
                     (Open File)
                   </a>
-
-                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>Verify</button>
+                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>
+                    Verify
+                  </button>
                   {file.merkleProof && (
                     <details style={{ marginTop: '5px' }}>
                       <summary style={{ cursor: 'pointer', fontSize: '12px', color: '#475569' }}>
@@ -232,7 +312,7 @@ export default function VerifyPatch() {
                         {file.merkleProof.map((p, i) => <li key={i}>{p}</li>)}
                       </ul>
                     </details>
-        )}
+                  )}
                 </li>
               ))}
             </ul>

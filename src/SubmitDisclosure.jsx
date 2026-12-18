@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import CryptoJS from 'crypto-js';
 import { generateFileHash } from './cryptoUtils';
 import { uploadToIPFS } from './ipfsUtils';
 import { getContract } from './web3Utils';
@@ -15,39 +16,51 @@ export default function SubmitDisclosure({ account }) {
 
     try {
       setStatus("1. Hashing file (SHA-256)...");
-      const contentHash = await generateFileHash(file);
+      const fileHash = await generateFileHash(file);
 
-      setStatus("2. Uploading to IPFS...");
-      const ipfsHash = await uploadToIPFS(file);
+      setStatus("2. Generating hiding commitment (file hash + random nonce)...");
+      const nonce = '0x' + CryptoJS.lib.WordArray.random(32).toString(CryptoJS.enc.Hex);
+      const commitment =
+        '0x' + CryptoJS.SHA256(fileHash.slice(2) + nonce.slice(2)).toString(CryptoJS.enc.Hex);
 
-      setStatus("3. Sending to Blockchain (Confirm in MetaMask)...");
+      setStatus("3. Uploading report file to IPFS...");
+      const reportCid = await uploadToIPFS(file);
+
+      setStatus("4. Uploading disclosure metadata to IPFS...");
+      const metadata = {
+        type: "vuln-disclosure-v1",
+        reportCid: reportCid,
+        fileHash: fileHash,
+        nonce: nonce
+      };
+      const metadataBlob = new Blob([JSON.stringify(metadata)], { type: 'application/json' });
+      const metadataFile = new File([metadataBlob], "disclosure-metadata.json");
+      const metadataCid = await uploadToIPFS(metadataFile);
+
+      setStatus("5. Sending commitment to Blockchain (Confirm in MetaMask)...");
       const contract = await getContract();
 
-      // Convert the hex string hash to bytes32 format for Solidity
-      const bytes32Hash = contentHash.padEnd(66, '0').slice(0, 66);
+      // bytes32 commitment (0x + 64 hex chars)
+      const bytes32Hash = commitment.padEnd(66, '0').slice(0, 66);
 
       const tx = await contract.submitVulnerability(
         title,
         description,
         "High",
         bytes32Hash,
-        ipfsHash
+        metadataCid
       );
 
-      setStatus("4. Waiting for block confirmation...");
+      setStatus("6. Waiting for block confirmation...");
       const receipt = await tx.wait();
 
-      // Get the Vulnerability ID from the blockchain event
       const event = receipt.logs.find(log => log.fragment && log.fragment.name === 'VulnerabilitySubmitted');
       const newVulnId = event ? event.args.vulnId.toString() : "Unknown";
 
       setStatus(`✅ Disclosure recorded! Your Vulnerability ID is: ${newVulnId}`);
-
-      setStatus("✅ Disclosure successfully recorded on blockchain!");
       setTitle('');
       setDescription('');
       setFile(null);
-
     } catch (error) {
       console.error(error);
       setStatus("❌ Error: " + (error.reason || error.message));
