@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
-import { generateFileHash, generateMerkleRoot, generateMerkleProof, encryptBytes, encryptJson } from './cryptoUtils';
+import {
+  generateFileHash, generateMerkleRoot, generateMerkleProof,
+  generateDataKey, encryptBytesWithKey, encryptJsonWithKey,
+  wrapDataKeyForRecipient, loadKeyPair
+} from './cryptoUtils';
 import { uploadToIPFS } from './ipfsUtils';
-import { getContract } from './web3Utils';
+import { getContract, getRecipientPublicKeys } from './web3Utils';
 
 export default function SubmitPatch({ account }) {
   const [vulnId, setVulnId] = useState('');
   const [files, setFiles] = useState([]);
-  const [passphrase, setPassphrase] = useState('');
   const [status, setStatus] = useState('');
   const [myAssignedVulns, setMyAssignedVulns] = useState([]);
 
@@ -34,38 +37,55 @@ export default function SubmitPatch({ account }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (files.length === 0) return alert('Select at least one file');
-    if (!passphrase) return alert('Enter the case passphrase (shared out-of-band with the verifier)');
 
     try {
       setStatus('1. Hashing plaintext evidence files...');
       const hashes = await Promise.all(Array.from(files).map(f => generateFileHash(f)));
       const merkleRoot = generateMerkleRoot(hashes);
 
-      setStatus('2. Encrypting files (AES-256-GCM) and uploading to IPFS...');
+      setStatus('2. Generating random AES-256 patch data key...');
+      const dataKey = generateDataKey();
+
+      setStatus('3. Encrypting files and uploading to IPFS...');
       const metadata = [];
       for (let i = 0; i < files.length; i++) {
         const buf = await files[i].arrayBuffer();
-        const encBytes = await encryptBytes(buf, passphrase);
-        const encFile = new File([encBytes], `${files[i].name}.enc`);
-        const cid = await uploadToIPFS(encFile);
+        const encBytes = await encryptBytesWithKey(buf, dataKey);
+        const cid = await uploadToIPFS(new File([encBytes], `${files[i].name}.enc`));
         const merkleProof = generateMerkleProof(hashes, hashes[i]);
         metadata.push({ filename: files[i].name, hash: hashes[i], cid, merkleProof });
       }
 
-      setStatus('3. Encrypting metadata JSON and uploading to IPFS...');
-      const encMetaBytes = await encryptJson(metadata, passphrase);
-      const encMetaFile = new File([encMetaBytes], 'patch-metadata.json.enc');
-      const metadataCid = await uploadToIPFS(encMetaFile);
+      setStatus('4. Encrypting patch metadata payload and uploading to IPFS...');
+      const encPayloadBytes = await encryptJsonWithKey(metadata, dataKey);
+      const payloadCid = await uploadToIPFS(new File([encPayloadBytes], 'patch-payload.enc'));
 
-      setStatus('4. Sending Merkle root + metadata CID to blockchain (confirm in MetaMask)...');
+      setStatus('5. Wrapping patch key for recipients (Admin, Verifier)...');
+      const recips = await getRecipientPublicKeys(['Admin', 'Verifier']);
+      const myPair = loadKeyPair(account);
+      if (myPair) recips[account.toLowerCase()] = myPair.publicJwk;
+
+      const wrappedKeys = {};
+      for (const [addr, pub] of Object.entries(recips)) {
+        wrappedKeys[addr] = await wrapDataKeyForRecipient(dataKey, pub);
+      }
+      if (Object.keys(wrappedKeys).length === 0) {
+        throw new Error('No recipient public keys found. Ask Admin/Verifier to connect once and register their keys first.');
+      }
+
+      const keyBundle = { type: 'vulnledger-keybundle-v1', wrappedKeys };
+      const keyBundleCid = await uploadToIPFS(new File([JSON.stringify(keyBundle)], 'keybundle.json'));
+
+      const index = { v: 1, keyBundleCid, payloadCid };
+      const indexCid = await uploadToIPFS(new File([JSON.stringify(index)], 'index.json'));
+
+      setStatus('6. Sending Merkle root + index CID to blockchain (confirm in MetaMask)...');
       const contract = await getContract();
-      const tx = await contract.submitPatch(vulnId, merkleRoot, metadataCid);
+      const tx = await contract.submitPatch(vulnId, merkleRoot, indexCid);
       await tx.wait();
 
-      setStatus('✅ Encrypted patch submitted successfully!');
-      setVulnId('');
-      setFiles([]);
-      setPassphrase('');
+      setStatus(`✅ Encrypted patch submitted! Wrapped key for ${Object.keys(wrappedKeys).length} recipient(s).`);
+      setVulnId(''); setFiles([]);
     } catch (error) {
       console.error(error);
       setStatus('❌ Error: ' + (error.reason || error.message));
@@ -95,27 +115,11 @@ export default function SubmitPatch({ account }) {
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <input type="number" placeholder="Vulnerability ID" value={vulnId} onChange={e => setVulnId(e.target.value)} required />
         <input type="file" multiple onChange={e => setFiles(e.target.files)} required />
-        <input
-          type="password"
-          placeholder="Case passphrase (shared out-of-band with verifier)"
-          value={passphrase}
-          onChange={e => setPassphrase(e.target.value)}
-          required
-        />
-        <button
-          type="submit"
-          style={{
-            padding: '10px 30px',
-            backgroundColor: '#4f46e5',
-            color: '#ffffff',
-            margin: '15px auto 0 auto',
-            display: 'block',
-            borderRadius: '8px',
-            border: 'none',
-            fontWeight: 'bold',
-            cursor: 'pointer'
-          }}
-        >
+        <button type="submit" style={{
+          padding: '10px 30px', backgroundColor: '#4f46e5', color: '#ffffff',
+          margin: '15px auto 0 auto', display: 'block', borderRadius: '8px',
+          border: 'none', fontWeight: 'bold', cursor: 'pointer'
+        }}>
           Submit Patch
         </button>
       </form>

@@ -7,6 +7,16 @@ export const VULNLEDGER_ABI = [
 	},
 	{
 		"inputs": [],
+		"name": "EmptyKey",
+		"type": "error"
+	},
+	{
+		"inputs": [],
+		"name": "KeyTooLong",
+		"type": "error"
+	},
+	{
+		"inputs": [],
 		"name": "NotAdmin",
 		"type": "error"
 	},
@@ -93,6 +103,19 @@ export const VULNLEDGER_ABI = [
 			}
 		],
 		"name": "AttestationRevoked",
+		"type": "event"
+	},
+	{
+		"anonymous": false,
+		"inputs": [
+			{
+				"indexed": true,
+				"internalType": "address",
+				"name": "account",
+				"type": "address"
+			}
+		],
+		"name": "EncryptionKeySet",
 		"type": "event"
 	},
 	{
@@ -401,6 +424,19 @@ export const VULNLEDGER_ABI = [
 	{
 		"inputs": [
 			{
+				"internalType": "string",
+				"name": "jwk",
+				"type": "string"
+			}
+		],
+		"name": "setEncryptionPublicKey",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
 				"internalType": "uint256",
 				"name": "_vulnId",
 				"type": "uint256"
@@ -553,6 +589,25 @@ export const VULNLEDGER_ABI = [
 				"internalType": "address[]",
 				"name": "",
 				"type": "address[]"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "account",
+				"type": "address"
+			}
+		],
+		"name": "getEncryptionPublicKey",
+		"outputs": [
+			{
+				"internalType": "string",
+				"name": "",
+				"type": "string"
 			}
 		],
 		"stateMutability": "view",
@@ -1006,4 +1061,4 @@ export const VULNLEDGER_ABI = [
 ];
 
 //Contract Address  
-export const CONTRACT_ADDRESS = "0x9cE4cB7056aB89BD5C09D77E5b183E998172Dd77";
+export const CONTRACT_ADDRESS = "0xDD5CEC1fA5a202d1e949D27420CEa9A1346bc59E";

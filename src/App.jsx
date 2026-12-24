@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { connectWallet, getContract } from './web3Utils';
+import { connectWallet, getContract, ensureEncryptionKeysRegistered } from './web3Utils';
 import SubmitDisclosure from './SubmitDisclosure';
 import SubmitPatch from './SubmitPatch';
 import VerifyPatch from './VerifyPatch';
@@ -37,17 +37,13 @@ function App() {
     try {
       const contract = await getContract();
       const isAdmin = await contract.hasRole(await contract.ADMIN_ROLE(), address);
-      if (isAdmin) { setRole('Admin'); return; }
-
+      if (isAdmin) { setRole('Admin'); ensureEncryptionKeysRegistered(address).catch(console.warn); return; }
       const isDev = await contract.hasRole(await contract.DEVELOPER_ROLE(), address);
-      if (isDev) { setRole('Developer'); return; }
-
+      if (isDev) { setRole('Developer'); ensureEncryptionKeysRegistered(address).catch(console.warn); return; }
       const isVerifier = await contract.hasRole(await contract.VERIFIER_ROLE(), address);
-      if (isVerifier) { setRole('Verifier'); return; }
-
+      if (isVerifier) { setRole('Verifier'); ensureEncryptionKeysRegistered(address).catch(console.warn); return; }
       const isResearcher = await contract.hasRole(await contract.RESEARCHER_ROLE(), address);
-      if (isResearcher) { setRole('Researcher'); return; }
-
+      if (isResearcher) { setRole('Researcher'); ensureEncryptionKeysRegistered(address).catch(console.warn); return; }
       setRole('None');
     } catch (error) {
       console.error(error);
@@ -77,7 +73,7 @@ function App() {
         </>
       )}
       {account && role === 'Developer' && <SubmitPatch account={account} />}
-      {account && role === 'Verifier' && <VerifyPatch />}
+      {account && role === 'Verifier' && <VerifyPatch account={account} />}
 
       {account && role === 'None' && (
         <p style={{ color: '#b91c1c', fontWeight: 'bold', textAlign: 'center' }}>⚠️ No role assigned.</p>

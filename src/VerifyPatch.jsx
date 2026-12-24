@@ -1,22 +1,24 @@
 import { useState, useEffect } from 'react';
 import { getContract } from './web3Utils';
-import { generateMerkleRoot, verifyMerkleProof, decryptBytes, decryptJson } from './cryptoUtils';
+import {
+  generateMerkleRoot, verifyMerkleProof, decryptBytesWithKey, decryptJsonWithKey,
+  unwrapDataKey, loadKeyPair
+} from './cryptoUtils';
 import CryptoJS from 'crypto-js';
 
-export default function VerifyPatch() {
+export default function VerifyPatch({ account }) {
   const [patchId, setPatchId] = useState('');
-  const [passphrase, setPassphrase] = useState('');
   const [patchData, setPatchData] = useState(null);
   const [metadata, setMetadata] = useState([]);
   const [status, setStatus] = useState('');
   const [pendingPatches, setPendingPatches] = useState([]);
   const [vulnData, setVulnData] = useState(null);
 
-  const getStatusText = (statusNum) => {
-    if (statusNum === 0) return 'Indeterminate (Pending)';
-    if (statusNum === 1) return 'Compliant ✅';
-    if (statusNum === 2) return 'Non-Compliant ❌';
-    if (statusNum === 3) return 'Revoked 🚫';
+  const getStatusText = (s) => {
+    if (s === 0) return 'Indeterminate (Pending)';
+    if (s === 1) return 'Compliant ✅';
+    if (s === 2) return 'Non-Compliant ❌';
+    if (s === 3) return 'Revoked 🚫';
     return 'Unknown';
   };
 
@@ -38,32 +40,41 @@ export default function VerifyPatch() {
         }
       }
       setPendingPatches(pending);
-    } catch (error) {
-      console.error(error);
-    }
+    } catch (error) { console.error(error); }
   };
 
-  useEffect(() => {
-    loadPendingPatches();
-  }, [status]);
+  useEffect(() => { loadPendingPatches(); }, [status]);
+
+  // Fetch index -> keyBundle -> unwrap data key for this wallet -> decrypt payload
+  const resolveIndexedPayload = async (indexCid, myAddress, myPrivateJwk) => {
+    const idx = await (await fetch(`https://gateway.pinata.cloud/ipfs/${indexCid}`)).json();
+    if (!idx.keyBundleCid || !idx.payloadCid) throw new Error('Invalid record index format');
+    const kb = await (await fetch(`https://gateway.pinata.cloud/ipfs/${idx.keyBundleCid}`)).json();
+    const env = kb.wrappedKeys?.[myAddress.toLowerCase()];
+    if (!env) throw new Error('No key envelope for your wallet. All participants must register their encryption keys before the record is submitted.');
+    const dataKey = await unwrapDataKey(env, myPrivateJwk);
+    const payloadBuf = await (await fetch(`https://gateway.pinata.cloud/ipfs/${idx.payloadCid}`)).arrayBuffer();
+    const payload = await decryptJsonWithKey(payloadBuf, dataKey);
+    return { dataKey, payload };
+  };
 
   const fetchPatch = async (idToFetch = patchId) => {
-    if (!passphrase) return alert('Enter the case passphrase to decrypt the evidence');
     try {
+      if (!account) throw new Error('Wallet not connected');
+      const myPair = loadKeyPair(account);
+      if (!myPair) throw new Error('No local encryption key for this wallet. Reconnect wallet to register it.');
+
       setStatus('Fetching patch from blockchain...');
       const contract = await getContract();
       const data = await contract.getPatch(idToFetch);
 
-      setStatus('Downloading & decrypting patch metadata from IPFS...');
-      const metaResp = await fetch(`https://gateway.pinata.cloud/ipfs/${data.ipfsHash}`);
-      const metaBuf = await metaResp.arrayBuffer();
-      const metaJson = await decryptJson(metaBuf, passphrase);
+      setStatus('Unwrapping patch key and decrypting evidence metadata...');
+      const patchRes = await resolveIndexedPayload(data.ipfsHash, account, myPair.privateJwk);
 
-      setStatus('Downloading & decrypting disclosure metadata from IPFS...');
+      setStatus('Unwrapping disclosure key and decrypting vulnerability report...');
       const vuln = await contract.getVulnerability(data.vulnerabilityId);
-      const vResp = await fetch(`https://gateway.pinata.cloud/ipfs/${vuln.ipfsHash}`);
-      const vBuf = await vResp.arrayBuffer();
-      const vMeta = await decryptJson(vBuf, passphrase);
+      const discRes = await resolveIndexedPayload(vuln.ipfsHash, account, myPair.privateJwk);
+      const vMeta = discRes.payload;
 
       setVulnData({
         title: vMeta.title || vuln.title,
@@ -77,80 +88,62 @@ export default function VerifyPatch() {
 
       let revokeReason = '';
       if (Number(data.status) === 3) {
-        try { revokeReason = await contract.revocationReasons(idToFetch); } catch (e) { /* ignore */ }
+        try { revokeReason = await contract.revocationReasons(idToFetch); } catch {}
       }
 
-      setMetadata(Array.isArray(metaJson) ? metaJson : []);
+      setMetadata(Array.isArray(patchRes.payload) ? patchRes.payload : []);
       setPatchData({
         merkleRoot: data.merkleRoot,
         ipfsHash: data.ipfsHash,
         status: Number(data.status),
-        revokeReason
+        revokeReason,
+        patchKey: patchRes.dataKey,
+        reportKey: discRes.dataKey
       });
-      setStatus('Data decrypted and loaded.');
+      setStatus('Decrypted with your wallet key.');
     } catch (error) {
-      setMetadata([]);
-      setPatchData(null);
+      setMetadata([]); setPatchData(null);
       setStatus('❌ ' + (error.message || error.reason || 'Failed to fetch/decrypt'));
     }
   };
 
-  const handleSelectPending = (id) => {
-    setPatchId(id.toString());
-    fetchPatch(id);
-  };
+  const handleSelectPending = (id) => { setPatchId(id.toString()); fetchPatch(id); };
 
-  // Decrypt and download readable plaintext file
-  const downloadDecrypted = async (cid, filename) => {
-    if (!passphrase) return alert('Enter the case passphrase first');
+  const downloadDecrypted = async (cid, filename, dataKey) => {
+    if (!dataKey) return alert('Fetch & decrypt the record first');
     try {
       setStatus(`Downloading & decrypting ${filename}...`);
-      const resp = await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`);
-      const buf = await resp.arrayBuffer();
-      const plainBuf = await decryptBytes(buf, passphrase);
-
+      const buf = await (await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`)).arrayBuffer();
+      const plainBuf = await decryptBytesWithKey(buf, dataKey);
       const url = URL.createObjectURL(new Blob([plainBuf]));
       const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(url);
-
       setStatus(`✅ Decrypted ${filename} downloaded.`);
-    } catch (error) {
-      setStatus('❌ ' + error.message);
-    }
+    } catch (error) { setStatus('❌ ' + error.message); }
   };
 
-  // Decrypt and open readable plaintext in a new tab (where browser supports it)
-  const openDecrypted = async (cid, filename) => {
-    if (!passphrase) return alert('Enter the case passphrase first');
+  const openDecrypted = async (cid, filename, dataKey) => {
+    if (!dataKey) return alert('Fetch & decrypt the record first');
     try {
       setStatus(`Downloading & decrypting ${filename}...`);
-      const resp = await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`);
-      const buf = await resp.arrayBuffer();
-      const plainBuf = await decryptBytes(buf, passphrase);
-
+      const buf = await (await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`)).arrayBuffer();
+      const plainBuf = await decryptBytesWithKey(buf, dataKey);
       const url = URL.createObjectURL(new Blob([plainBuf]));
       window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-
       setStatus(`✅ Decrypted ${filename} opened.`);
-    } catch (error) {
-      setStatus('❌ ' + error.message);
-    }
+    } catch (error) { setStatus('❌ ' + error.message); }
   };
 
   const verifyFile = async (fileObj) => {
     try {
-      setStatus(`Downloading encrypted ${fileObj.filename} from IPFS...`);
-      const resp = await fetch(`https://gateway.pinata.cloud/ipfs/${fileObj.cid}`);
-      const buf = await resp.arrayBuffer();
+      setStatus(`Downloading encrypted ${fileObj.filename}...`);
+      const buf = await (await fetch(`https://gateway.pinata.cloud/ipfs/${fileObj.cid}`)).arrayBuffer();
 
       setStatus('Decrypting file and hashing plaintext...');
-      const plainBuf = await decryptBytes(buf, passphrase);
+      const plainBuf = await decryptBytesWithKey(buf, patchData.patchKey);
       const wordArray = CryptoJS.lib.WordArray.create(plainBuf);
       const computedHash = '0x' + CryptoJS.SHA256(wordArray).toString(CryptoJS.enc.Hex);
 
@@ -160,37 +153,28 @@ export default function VerifyPatch() {
       }
 
       if (Array.isArray(fileObj.merkleProof)) {
-        const proofOk = verifyMerkleProof(fileObj.hash, fileObj.merkleProof, patchData.merkleRoot);
-        if (proofOk) {
-          setStatus(`✅ INTEGRITY VERIFIED! ${fileObj.filename} is authentic. Merkle inclusion proof matches the on-chain root.`);
-        } else {
-          setStatus('⚠️ TAMPERED! Merkle inclusion proof does not match the on-chain Merkle root.');
-        }
+        const ok = verifyMerkleProof(fileObj.hash, fileObj.merkleProof, patchData.merkleRoot);
+        setStatus(ok
+          ? `✅ INTEGRITY VERIFIED! ${fileObj.filename} is authentic. Merkle inclusion proof matches the on-chain root.`
+          : '⚠️ TAMPERED! Merkle inclusion proof does not match the on-chain Merkle root.');
         return;
       }
 
-      const allHashes = metadata.map(m => m.hash);
-      const rebuiltRoot = generateMerkleRoot(allHashes);
-      if (rebuiltRoot === patchData.merkleRoot) {
-        setStatus(`✅ INTEGRITY VERIFIED! ${fileObj.filename} is authentic. Root matches blockchain.`);
-      } else {
-        setStatus('⚠️ TAMPERED! The metadata Merkle Root does not match the blockchain.');
-      }
-    } catch (error) {
-      setStatus('❌ ' + error.message);
-    }
+      const rebuiltRoot = generateMerkleRoot(metadata.map(m => m.hash));
+      setStatus(rebuiltRoot === patchData.merkleRoot
+        ? `✅ INTEGRITY VERIFIED! ${fileObj.filename} is authentic. Root matches blockchain.`
+        : '⚠️ TAMPERED! The metadata Merkle Root does not match the blockchain.');
+    } catch (error) { setStatus('❌ ' + error.message); }
   };
 
   const verifyReportCommitment = async () => {
     if (!vulnData) return;
-    if (!passphrase) return alert('Enter the case passphrase first');
     try {
-      setStatus('Downloading encrypted report from IPFS...');
-      const response = await fetch(`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`);
-      const buf = await response.arrayBuffer();
+      setStatus('Downloading encrypted report...');
+      const buf = await (await fetch(`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`)).arrayBuffer();
 
       setStatus('Decrypting report and verifying commitment...');
-      const plainBuf = await decryptBytes(buf, passphrase);
+      const plainBuf = await decryptBytesWithKey(buf, patchData.reportKey);
       const wordArray = CryptoJS.lib.WordArray.create(plainBuf);
       const computedFileHash = '0x' + CryptoJS.SHA256(wordArray).toString(CryptoJS.enc.Hex);
 
@@ -198,18 +182,11 @@ export default function VerifyPatch() {
         setStatus('⚠️ TAMPERED! Report file hash does not match disclosure metadata.');
         return;
       }
-
-      const recomputedCommitment =
-        '0x' + CryptoJS.SHA256(computedFileHash.slice(2) + vulnData.nonce.slice(2)).toString(CryptoJS.enc.Hex);
-
-      if (recomputedCommitment.toLowerCase() === vulnData.contentHash.toLowerCase()) {
-        setStatus('✅ COMMITMENT VERIFIED: SHA-256(fileHash || nonce) matches on-chain commitment.');
-      } else {
-        setStatus('⚠️ TAMPERED! Recomputed commitment does not match on-chain contentHash.');
-      }
-    } catch (error) {
-      setStatus('❌ Error verifying commitment: ' + error.message);
-    }
+      const recomputed = '0x' + CryptoJS.SHA256(computedFileHash.slice(2) + vulnData.nonce.slice(2)).toString(CryptoJS.enc.Hex);
+      setStatus(recomputed.toLowerCase() === vulnData.contentHash.toLowerCase()
+        ? '✅ COMMITMENT VERIFIED: SHA-256(fileHash || nonce) matches on-chain commitment.'
+        : '⚠️ TAMPERED! Recomputed commitment does not match on-chain contentHash.');
+    } catch (error) { setStatus('❌ Error verifying commitment: ' + error.message); }
   };
 
   const attest = async (attestationStatus) => {
@@ -219,11 +196,8 @@ export default function VerifyPatch() {
       const tx = await contract.verifyPatch(patchId, attestationStatus, 'v1.0');
       await tx.wait();
       setStatus('✅ Attestation recorded!');
-      setPatchData(null);
-      setPatchId('');
-    } catch (error) {
-      setStatus('❌ Error: ' + (error.reason || error.message));
-    }
+      setPatchData(null); setPatchId('');
+    } catch (error) { setStatus('❌ Error: ' + (error.reason || error.message)); }
   };
 
   return (
@@ -259,51 +233,28 @@ export default function VerifyPatch() {
       <div style={{ borderTop: '2px solid #cbd5e1', paddingTop: '20px' }}>
         <h3>Review Patch #{patchId}</h3>
         <div style={{ display: 'flex', gap: '10px', marginBottom: '15px', flexWrap: 'wrap' }}>
-          <input
-            type="password"
-            placeholder="Case passphrase (shared out-of-band)"
-            value={passphrase}
-            onChange={e => setPassphrase(e.target.value)}
-            style={{ maxWidth: '320px' }}
-          />
           <input type="number" placeholder="Patch ID" value={patchId} onChange={e => setPatchId(e.target.value)} style={{ maxWidth: '150px' }} />
-          <button onClick={() => fetchPatch()}>Fetch & Decrypt</button>
+          <button onClick={() => fetchPatch()}>Fetch & Decrypt (Wallet Key)</button>
         </div>
 
         {patchData && (
           <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
             <div style={{ marginBottom: '15px', padding: '10px', background: '#eef2ff', borderRadius: '5px', border: '1px solid #e2e8f0' }}>
-              <h4 style={{ margin: '0 0 10px 0', color: '#b45309' }}>Original Vulnerability Report (decrypted)</h4>
+              <h4 style={{ margin: '0 0 10px 0', color: '#b45309' }}>Original Vulnerability Report (decrypted with your wallet key)</h4>
               <p><strong>Title:</strong> {vulnData.title}</p>
               <p><strong>Description:</strong> {vulnData.description}</p>
-              <p style={{ wordBreak: 'break-all' }}>
-                <strong>On-Chain Commitment (contentHash):</strong> {vulnData.contentHash}
-              </p>
-              <p style={{ wordBreak: 'break-all', fontSize: '12px', color: '#475569' }}>
-                <strong>Nonce:</strong> {vulnData.nonce}
-              </p>
+              <p style={{ wordBreak: 'break-all' }}><strong>On-Chain Commitment (contentHash):</strong> {vulnData.contentHash}</p>
+              <p style={{ wordBreak: 'break-all', fontSize: '12px', color: '#475569' }}><strong>Nonce:</strong> {vulnData.nonce}</p>
               <div style={{ marginTop: '8px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <button
-                  onClick={() => downloadDecrypted(vulnData.reportCid, vulnData.reportFilename)}
-                  style={{ backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none', padding: '5px 10px' }}
-                >
+                <button onClick={() => downloadDecrypted(vulnData.reportCid, vulnData.reportFilename, patchData.reportKey)} style={{ backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none', padding: '5px 10px' }}>
                   Decrypt & Download Report
                 </button>
-                <button
-                  onClick={() => openDecrypted(vulnData.reportCid, vulnData.reportFilename)}
-                  style={{ backgroundColor: '#6366f1', color: '#ffffff', border: 'none', padding: '5px 10px' }}
-                >
+                <button onClick={() => openDecrypted(vulnData.reportCid, vulnData.reportFilename, patchData.reportKey)} style={{ backgroundColor: '#6366f1', color: '#ffffff', border: 'none', padding: '5px 10px' }}>
                   Decrypt & Open Report
                 </button>
-                <button
-                  onClick={verifyReportCommitment}
-                  style={{ backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}
-                >
+                <button onClick={verifyReportCommitment} style={{ backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}>
                   Verify Commitment
                 </button>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>
-                  (Raw IPFS blob is encrypted; use the buttons above to read it)
-                </span>
               </div>
             </div>
 
@@ -321,21 +272,9 @@ export default function VerifyPatch() {
               {metadata.map((file, index) => (
                 <li key={index} style={{ marginBottom: '10px' }}>
                   {file.filename}
-                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>
-                    Verify
-                  </button>
-                  <button
-                    onClick={() => downloadDecrypted(file.cid, file.filename)}
-                    style={{ marginLeft: '10px', backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none' }}
-                  >
-                    Decrypt & Download
-                  </button>
-                  <button
-                    onClick={() => openDecrypted(file.cid, file.filename)}
-                    style={{ marginLeft: '10px', backgroundColor: '#6366f1', color: '#ffffff', border: 'none' }}
-                  >
-                    Decrypt & Open
-                  </button>
+                  <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>Verify</button>
+                  <button onClick={() => downloadDecrypted(file.cid, file.filename, patchData.patchKey)} style={{ marginLeft: '10px', backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none' }}>Decrypt & Download</button>
+                  <button onClick={() => openDecrypted(file.cid, file.filename, patchData.patchKey)} style={{ marginLeft: '10px', backgroundColor: '#6366f1', color: '#ffffff', border: 'none' }}>Decrypt & Open</button>
                   {file.merkleProof && (
                     <details style={{ marginTop: '5px' }}>
                       <summary style={{ cursor: 'pointer', fontSize: '12px', color: '#475569' }}>
