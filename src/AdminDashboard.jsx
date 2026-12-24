@@ -264,7 +264,7 @@ export default function AdminDashboard() {
       </div>
       <input
         type="text"
-        placeholder="Reason for revocation (required for transparency)"
+        placeholder="Reason for revocation"
         value={roleRevokeReason}
         onChange={(e) => setRoleRevokeReason(e.target.value)}
         style={{ marginTop: '10px', maxWidth: '500px' }}
@@ -300,7 +300,7 @@ export default function AdminDashboard() {
           </div>
           <input
             type="text"
-            placeholder="Reason for revocation (required for transparency)"
+            placeholder="Reason for revocation"
             value={revokeReason}
             onChange={(e) => setRevokeReason(e.target.value)}
             style={{ marginTop: '10px', maxWidth: '500px' }}

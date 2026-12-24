@@ -82,7 +82,7 @@ export const verifyMerkleProof = (leafHash, proof, root) => {
     const combined = current < sib ? current + sib : sib + current;
     current = CryptoJS.SHA256(combined).toString(CryptoJS.enc.Hex);
   }
-  return '0x' + current === normalize(root);
+  return current === normalize(root);
 };
 
 // ---------- Confidentiality: AES-256-GCM envelope encryption ----------

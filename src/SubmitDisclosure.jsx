@@ -34,11 +34,12 @@ export default function SubmitDisclosure({ account }) {
       const metadata = {
         type: 'vuln-disclosure-v2',
         reportCid,
+        reportFilename: file.name,   
         fileHash,
         nonce,
         title,
         description
-      };
+    };
       const encMetaBytes = await encryptJson(metadata, passphrase);
       const encMetaFile = new File([encMetaBytes], 'disclosure-metadata.json.enc');
       const metadataCid = await uploadToIPFS(encMetaFile);

@@ -70,6 +70,7 @@ export default function VerifyPatch() {
         description: vMeta.description || vuln.description,
         contentHash: vuln.contentHash,
         reportCid: vMeta.reportCid,
+        reportFilename: vMeta.reportFilename || `${(vMeta.title || 'vulnerability-report').replace(/\s+/g, '_')}_report`,
         fileHash: vMeta.fileHash,
         nonce: vMeta.nonce
       });
@@ -97,6 +98,49 @@ export default function VerifyPatch() {
   const handleSelectPending = (id) => {
     setPatchId(id.toString());
     fetchPatch(id);
+  };
+
+  // Decrypt and download readable plaintext file
+  const downloadDecrypted = async (cid, filename) => {
+    if (!passphrase) return alert('Enter the case passphrase first');
+    try {
+      setStatus(`Downloading & decrypting ${filename}...`);
+      const resp = await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`);
+      const buf = await resp.arrayBuffer();
+      const plainBuf = await decryptBytes(buf, passphrase);
+
+      const url = URL.createObjectURL(new Blob([plainBuf]));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setStatus(`✅ Decrypted ${filename} downloaded.`);
+    } catch (error) {
+      setStatus('❌ ' + error.message);
+    }
+  };
+
+  // Decrypt and open readable plaintext in a new tab (where browser supports it)
+  const openDecrypted = async (cid, filename) => {
+    if (!passphrase) return alert('Enter the case passphrase first');
+    try {
+      setStatus(`Downloading & decrypting ${filename}...`);
+      const resp = await fetch(`https://gateway.pinata.cloud/ipfs/${cid}`);
+      const buf = await resp.arrayBuffer();
+      const plainBuf = await decryptBytes(buf, passphrase);
+
+      const url = URL.createObjectURL(new Blob([plainBuf]));
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+      setStatus(`✅ Decrypted ${filename} opened.`);
+    } catch (error) {
+      setStatus('❌ ' + error.message);
+    }
   };
 
   const verifyFile = async (fileObj) => {
@@ -139,6 +183,7 @@ export default function VerifyPatch() {
 
   const verifyReportCommitment = async () => {
     if (!vulnData) return;
+    if (!passphrase) return alert('Enter the case passphrase first');
     try {
       setStatus('Downloading encrypted report from IPFS...');
       const response = await fetch(`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`);
@@ -237,21 +282,28 @@ export default function VerifyPatch() {
               <p style={{ wordBreak: 'break-all', fontSize: '12px', color: '#475569' }}>
                 <strong>Nonce:</strong> {vulnData.nonce}
               </p>
-              <div style={{ marginTop: '8px' }}>
-                <a
-                  href={`https://gateway.pinata.cloud/ipfs/${vulnData.reportCid}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: '#15803d', textDecoration: 'underline' }}
+              <div style={{ marginTop: '8px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  onClick={() => downloadDecrypted(vulnData.reportCid, vulnData.reportFilename)}
+                  style={{ backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none', padding: '5px 10px' }}
                 >
-                  (Open Encrypted Report Blob)
-                </a>
+                  Decrypt & Download Report
+                </button>
+                <button
+                  onClick={() => openDecrypted(vulnData.reportCid, vulnData.reportFilename)}
+                  style={{ backgroundColor: '#6366f1', color: '#ffffff', border: 'none', padding: '5px 10px' }}
+                >
+                  Decrypt & Open Report
+                </button>
                 <button
                   onClick={verifyReportCommitment}
-                  style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}
+                  style={{ backgroundColor: '#eab308', color: '#0f172a', border: 'none', padding: '5px 10px' }}
                 >
                   Verify Commitment
                 </button>
+                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                  (Raw IPFS blob is encrypted; use the buttons above to read it)
+                </span>
               </div>
             </div>
 
@@ -269,16 +321,20 @@ export default function VerifyPatch() {
               {metadata.map((file, index) => (
                 <li key={index} style={{ marginBottom: '10px' }}>
                   {file.filename}
-                  <a
-                    href={`https://gateway.pinata.cloud/ipfs/${file.cid}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ marginLeft: '10px', color: '#15803d', textDecoration: 'underline' }}
-                  >
-                    (Encrypted File)
-                  </a>
                   <button onClick={() => verifyFile(file)} style={{ marginLeft: '10px', backgroundColor: '#eab308', color: '#0f172a', border: 'none' }}>
                     Verify
+                  </button>
+                  <button
+                    onClick={() => downloadDecrypted(file.cid, file.filename)}
+                    style={{ marginLeft: '10px', backgroundColor: '#0ea5e9', color: '#ffffff', border: 'none' }}
+                  >
+                    Decrypt & Download
+                  </button>
+                  <button
+                    onClick={() => openDecrypted(file.cid, file.filename)}
+                    style={{ marginLeft: '10px', backgroundColor: '#6366f1', color: '#ffffff', border: 'none' }}
+                  >
+                    Decrypt & Open
                   </button>
                   {file.merkleProof && (
                     <details style={{ marginTop: '5px' }}>
